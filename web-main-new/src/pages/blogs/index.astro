@@ -1,0 +1,24 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import PostList from "../../components/PostList.astro";
+import TagNav from "../../components/TagNav.astro";
+
+// Featured first, then newest first.
+const posts = (await getCollection("posts")).sort(
+	(a, b) => Number(b.data.featured) - Number(a.data.featured) || b.data.published.valueOf() - a.data.published.valueOf(),
+);
+const tags = [...new Set(posts.flatMap((p) => p.data.tags))].sort();
+---
+
+<Base title="Blog · qwrtsdev" description="บันทึก บทความ และเรื่องราวจาก qwrtsdev: dev, tutorials, project logs, journal.">
+	<main class="card panel flex flex-col gap-4 px-6 py-6">
+		<header class="px-1">
+			<h1 class="text-2xl leading-tight font-semibold tracking-tight text-balance text-ink">บล็อก</h1>
+			<p class="mt-2 text-pretty">Dev notes, tutorials, project logs and journal.</p>
+		</header>
+		<TagNav tags={tags} />
+		<hr class="rule" />
+		<PostList posts={posts} />
+	</main>
+</Base>

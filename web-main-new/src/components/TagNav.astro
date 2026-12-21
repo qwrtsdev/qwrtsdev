@@ -1,0 +1,31 @@
+---
+interface Props {
+	tags: string[];
+	/** The tag whose page this is; none = all posts. */
+	current?: string;
+}
+
+const { tags, current } = Astro.props;
+const items = [
+	{ label: "ทั้งหมด", href: "/blogs/", active: !current },
+	...tags.map((tag) => ({ label: `#${tag}`, href: `/blogs/tags/${tag}/`, active: tag === current })),
+];
+---
+
+{
+	tags.length > 0 && (
+		<nav aria-label="Tags" class="flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs">
+			{items.map((item) => (
+				<a
+					href={item.href}
+					aria-current={item.active ? "page" : undefined}
+					class:list={["hit grid transition-colors duration-150 hover:text-ink", item.active && "font-medium text-ink"]}
+				>
+					{/* Reserved bold width: an invisible bold copy keeps the width fixed, so the row never shifts. */}
+					<span class="col-start-1 row-start-1">{item.label}</span>
+					<span aria-hidden="true" class="invisible col-start-1 row-start-1 font-medium">{item.label}</span>
+				</a>
+			))}
+		</nav>
+	)
+}

@@ -1,0 +1,83 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { coverSrcset } from "../loaders/notion";
+
+interface Props {
+	posts: CollectionEntry<"posts">[];
+}
+
+const { posts } = Astro.props;
+// Watermark icon per category (Lucide outlines, 24×24). New categories from Notion get HASH.
+const STAR = ["M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z"];
+const HASH = ["M4 9h16", "M4 15h16", "M10 3 8 21", "M16 3l-2 18"];
+const ICONS: Record<string, string[]> = {
+	Dev: ["m16 18 6-6-6-6", "m8 6-6 6 6 6"],
+	Tutorial: ["M12 7v14", "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"],
+	"Project Log": ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"],
+	Journal: ["M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", "m15 5 4 4"],
+	Notes: ["M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z", "M15 3v4a2 2 0 0 0 2 2h4"],
+};
+const watermark = (post: CollectionEntry<"posts">) => (post.data.featured ? STAR : (ICONS[post.data.category] ?? HASH));
+
+const formatDate = (d: Date, lang: string) =>
+	d.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { dateStyle: "medium", timeZone: "Asia/Bangkok" });
+---
+
+{
+	posts.length === 0 ? (
+		<div class="py-12 text-center">
+			<p class="font-medium text-ink">ยังไม่มีบทความ</p>
+			<p class="mt-1">No posts yet. Follow the feed to get the first one.</p>
+			<a href="/blogs/rss.xml" class="press mt-5 inline-flex h-9 items-center rounded-media border border-rule px-4 text-sm text-ink transition-colors hover:bg-border">Follow via RSS</a>
+		</div>
+	) : (
+		<ul class="grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
+			{posts.map((post, i) => (
+				<li lang={post.data.lang} class="rise" style={`--i: ${i}`}>
+					<a href={`/blogs/${post.id}/`} class="group flex h-full flex-col overflow-hidden rounded-media border border-border bg-surface transition-[border-color,box-shadow,scale] duration-200 ease-out hover:border-rule hover:shadow-lift active:scale-[0.97]">
+						{post.data.cover ? (
+							<img
+								src={post.data.cover.replace(/(\.\w+)?$/, "-640.webp")}
+								srcset={coverSrcset(post.data.cover)}
+								sizes="(min-width: 640px) 320px, 100vw"
+								width="1200"
+								height="600"
+								alt=""
+								loading={i === 0 ? "eager" : "lazy"}
+								fetchpriority={i === 0 ? "high" : "auto"}
+								decoding="async"
+							onload="this.classList.remove('skeleton')"
+							onerror="this.classList.remove('skeleton')"
+								style={`view-transition-name: cover-${post.id}`}
+								class="skeleton relative z-10 aspect-[2/1] w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+							/>
+						) : (
+							<div class="relative z-10 flex aspect-[2/1] w-full items-center justify-center bg-page text-xl font-medium text-rule">#{post.data.category}</div>
+						)}
+						<div class="relative flex flex-1 flex-col p-4">
+							{/* Watermark: big faded icon behind the text (star = featured, else the category). */}
+							<svg
+								aria-hidden="true"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.5"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								class="pointer-events-none absolute top-1/2 -right-14 aspect-square h-[160%] -translate-y-1/2 rotate-12 text-muted/15 transition-transform delay-75 duration-500 ease-out group-hover:rotate-[18deg]"
+							>
+								{watermark(post).map((d) => <path d={d} />)}
+							</svg>
+							<p class="relative flex w-fit flex-wrap items-baseline gap-x-3 text-xs tabular-nums" style={`view-transition-name: meta-${post.id}`}>
+								<time datetime={post.data.published.toISOString()}>{formatDate(post.data.published, post.data.lang)}</time>
+								<span>#{post.data.category}{post.data.tags.map((tag) => ` #${tag}`)}</span>
+							</p>
+							<h2 class="relative mt-1.5 line-clamp-2 w-fit text-base leading-snug font-medium tracking-tight text-balance text-ink" style={`view-transition-name: title-${post.id}`}>{post.data.title}</h2>
+							{post.data.description && <p class="relative mt-1 line-clamp-2 text-pretty" style={`view-transition-name: desc-${post.id}`}>{post.data.description}</p>}
+						</div>
+					</a>
+				</li>
+			))}
+		</ul>
+	)
+}
