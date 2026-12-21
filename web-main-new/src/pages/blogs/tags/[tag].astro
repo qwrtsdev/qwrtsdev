@@ -14,7 +14,7 @@ export async function getStaticPaths() {
 const { tag, allTags, posts } = Astro.props;
 ---
 
-<Base title={`#${tag} · Blog · qwrtsdev`} description={`Posts tagged ${tag}.`}>
+<Base title={`qwrts@blogs/tags/${tag}`} description={`Posts tagged ${tag}.`}>
 	<main class="card panel flex flex-col gap-4 px-6 py-6">
 		<header class="px-1">
 			<a href="/blogs/" class="hit text-xs transition-colors hover:text-ink">← บล็อก</a>

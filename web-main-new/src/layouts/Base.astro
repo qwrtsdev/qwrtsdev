@@ -3,7 +3,8 @@ import { Font } from "astro:assets";
 import "../styles/global.css";
 
 interface Props {
-	title: string;
+	title: string; // browser tab, terminal style: qwrts@path
+	shareTitle?: string; // link previews (og/twitter); defaults to title
 	description?: string;
 	lang?: string;
 	image?: string;
@@ -11,7 +12,7 @@ interface Props {
 	noindex?: boolean;
 }
 
-const { title, description, lang = "en", image = "/og-default.png", type = "website", noindex = false } = Astro.props;
+const { title, shareTitle = title, description, lang = "en", image = "/og-default.png", type = "website", noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(image, Astro.site);
 const fullYear = new Date().getFullYear();
@@ -54,7 +55,7 @@ const socials = [
 		<link rel="sitemap" href="/sitemap-index.xml" />
 		<link rel="alternate" type="application/rss+xml" title="qwrtsdev blog" href="/blogs/rss.xml" />
 		<meta property="og:type" content={type} />
-		<meta property="og:title" content={title} />
+		<meta property="og:title" content={shareTitle} />
 		{description && <meta property="og:description" content={description} />}
 		<meta property="og:url" content={canonical} />
 		<meta property="og:image" content={ogImage} />
