@@ -25,8 +25,9 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
 
-  --container-page: 720px;
-  --container-content: 688px;
+  /* Standard Tailwind sizes: 3xl (768px) frame, the same on every page. */
+  --container-page: var(--container-3xl);
+  --container-content: calc(var(--container-3xl) - 2rem);
 }
 
 :root { color-scheme: light dark; }
@@ -67,15 +68,6 @@
 }
 @keyframes skeleton { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
-/* Reading progress (scroll-driven, no JS). */
-.read-progress {
-  position: fixed; inset: 0 0 auto; z-index: 50; height: 2px;
-  background: var(--color-ink); transform-origin: left; scale: 0 1;
-  animation: read-progress linear both; animation-timeline: scroll(root);
-}
-@keyframes read-progress { to { scale: 1 1; } }
-@supports not (animation-timeline: scroll()) { .read-progress { display: none; } }
-
 /* Masked edge on sideways-scrolling blocks: the right edge fades while there is more to scroll. */
 @property --fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @keyframes fade-end { from { --fade: 2rem; } to { --fade: 0px; } }
@@ -92,6 +84,7 @@
 /* Toggle icon: moon in light mode, sun in dark; blur crossfade between them. */
 .theme-toggle svg { grid-area: 1 / 1; transition: opacity 200ms var(--ease-out), filter 200ms var(--ease-out), scale 200ms var(--ease-out); }
 .theme-toggle .i-sun { opacity: 0; filter: blur(3px); scale: 0.6; }
+.theme-toggle.is-hover { color: var(--color-ink); } /* hover kept through the theme reveal (Base.astro) */
 @variant dark {
   .theme-toggle .i-moon { opacity: 0; filter: blur(3px); scale: 0.6; }
   .theme-toggle .i-sun { opacity: 1; filter: none; scale: 1; }
@@ -127,6 +120,49 @@
 }
 @keyframes vinyl-spin { to { rotate: 1turn; } }
 
+/* Side rails (Base.astro). Same on every page, so no crossfade: drop the old snapshot (it may still be
+   magnified from the click) and show the new one as is. */
+::view-transition-old(rail-left), ::view-transition-old(rail-right), ::view-transition-old(topbar) { display: none; }
+::view-transition-group(rail-left), ::view-transition-group(rail-right), ::view-transition-group(topbar),
+::view-transition-new(rail-left), ::view-transition-new(rail-right), ::view-transition-new(topbar) { animation: none; }
+/* Phone menu (Base.astro): an ink-coloured shade over the top of the screen, fully opaque where the links
+   are. Depth instead of a flat fill: deeper tone at the top easing into ink (OKLCH), plus film grain (SVG
+   noise, no image file). Its soft bottom edge is a mask twice the shade's height: the top half is the shade
+   with its eased fade, the bottom half is empty. Opening slides that mask from the empty half to the full one,
+   so the soft edge itself sweeps down (no hard clip edge flapping across). */
+#site-menu {
+  color-scheme: inherit;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E"),
+    linear-gradient(in oklch to bottom, color-mix(in oklch, var(--color-ink), light-dark(black, white) 35%), var(--color-ink) 60%);
+  /* Eased fade (ease-in-out stops): a plain linear fade shows a visible line where it starts. */
+  mask-image: linear-gradient(to bottom, black 31%, rgb(0 0 0 / 0.97) 33%, rgb(0 0 0 / 0.9) 35%, rgb(0 0 0 / 0.78) 37.5%,
+    rgb(0 0 0 / 0.6) 40%, rgb(0 0 0 / 0.4) 42.5%, rgb(0 0 0 / 0.22) 45%, rgb(0 0 0 / 0.09) 47.5%, transparent 50%);
+  mask-size: 100% 200%;
+  mask-repeat: no-repeat;
+  mask-position: 0 100%;
+  transition: mask-position 260ms var(--ease-in-out), display 260ms allow-discrete, overlay 260ms allow-discrete;
+}
+#site-menu:popover-open { mask-position: 0 0; transition-duration: 450ms; transition-timing-function: var(--ease-out); }
+@starting-style { #site-menu:popover-open { mask-position: 0 100%; } }
+/* Each row drops in on its own, top to bottom (header row first), riding just behind the sweeping edge. */
+#site-menu .drop { opacity: 0; translate: 0 -14px; transition: opacity 150ms var(--ease-out), translate 150ms var(--ease-out); }
+#site-menu:popover-open .drop {
+  opacity: 1; translate: 0; transition-duration: 400ms;
+  transition-delay: calc(40ms + var(--i, 0) * 70ms);
+}
+@starting-style { #site-menu:popover-open .drop { opacity: 0; translate: 0 -14px; } }
+
+/* Dock-style magnification: the hovered item grows most, its neighbours a little, from the frame side. */
+.rail li { transition: scale 200ms var(--ease-out); }
+.rail-left li { transform-origin: right center; }
+.rail-right li { transform-origin: left center; }
+@media (hover: hover) and (pointer: fine) {
+  /* .is-hover: carried over from the previous page until the mouse moves (Base.astro). */
+  .rail li:is(:hover, .is-hover) { scale: 1.3; }
+  .rail li:has(+ li:is(:hover, .is-hover)), .rail li:is(:hover, .is-hover) + li { scale: 1.12; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*), .skeleton, .rise, .vinyl-disc { animation: none !important; }
   *, ::before, ::after { transition-duration: 0s !important; }
@@ -135,6 +171,8 @@
 /* ---------- Base ---------- */
 
 @layer base {
+  /* Always reserve the scrollbar's space, so pages that scroll and pages that don't have the same width. */
+  html { scrollbar-gutter: stable; }
   body {
     @apply bg-page font-sans text-sm text-muted antialiased;
     font-kerning: normal;

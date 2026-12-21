@@ -36,6 +36,8 @@ const formatDate = (d: Date, lang: string) =>
 				<li lang={post.data.lang} class="rise" style={`--i: ${i}`}>
 					<a href={`/blogs/${post.id}/`} class="group flex h-full flex-col overflow-hidden rounded-media border border-border bg-surface transition-[border-color,box-shadow,scale] duration-200 ease-out hover:border-rule hover:shadow-lift active:scale-[0.97]">
 						{post.data.cover ? (
+							// Frame clips the zoom: on hover the picture grows inside it, the frame stays put.
+							<div class="relative z-10 aspect-[2/1] w-full overflow-hidden">
 							<img
 								src={post.data.cover.replace(/(\.\w+)?$/, "-640.webp")}
 								srcset={coverSrcset(post.data.cover)}
@@ -49,8 +51,9 @@ const formatDate = (d: Date, lang: string) =>
 							onload="this.classList.remove('skeleton')"
 							onerror="this.classList.remove('skeleton')"
 								style={`view-transition-name: cover-${post.id}`}
-								class="skeleton relative z-10 aspect-[2/1] w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+								class="skeleton size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.05]"
 							/>
+							</div>
 						) : (
 							<div class="relative z-10 flex aspect-[2/1] w-full items-center justify-center bg-page text-xl font-medium text-rule">#{post.data.category}</div>
 						)}
