@@ -17,6 +17,9 @@ pnpm-debug.log*
 .env
 .env.production
 
+# Notion files downloaded at build time
+public/notion/
+
 # macOS-specific files
 .DS_Store
 
