@@ -121,11 +121,13 @@
 }
 @keyframes vinyl-spin { to { rotate: 1turn; } }
 
-/* Side rails (Base.astro). Same on every page, so no crossfade: drop the old snapshot (it may still be
-   magnified from the click) and show the new one as is. */
+/* Side rails and top bar (Base.astro). Same on every page, so no crossfade: drop the old snapshot and show the new one.
+   The rails' vertical spot depends on page length (centred on the visible frame), so their group glides from the old
+   spot to the new one; the top bar never moves. */
 ::view-transition-old(rail-left), ::view-transition-old(rail-right), ::view-transition-old(topbar) { display: none; }
-::view-transition-group(rail-left), ::view-transition-group(rail-right), ::view-transition-group(topbar),
+::view-transition-group(topbar),
 ::view-transition-new(rail-left), ::view-transition-new(rail-right), ::view-transition-new(topbar) { animation: none; }
+::view-transition-group(rail-left), ::view-transition-group(rail-right) { animation-duration: 450ms; animation-timing-function: var(--ease-in-out); }
 /* Phone menu (Base.astro): an ink-coloured shade over the top of the screen, fully opaque where the links
    are. Depth instead of a flat fill: deeper tone at the top easing into ink (OKLCH), plus film grain (SVG
    noise, no image file). Its soft bottom edge is a mask twice the shade's height: the top half is the shade
@@ -159,14 +161,15 @@
 .rail-left li { transform-origin: right center; }
 .rail-right li { transform-origin: left center; }
 @media (hover: hover) and (pointer: fine) {
-  /* .is-hover: carried over from the previous page until the mouse moves (Base.astro). */
+  /* .is-hover: the item under the mouse when the page changed, until the mouse moves (Base.astro). */
   .rail li:is(:hover, .is-hover) { scale: 1.3; }
   .rail li:has(+ li:is(:hover, .is-hover)), .rail li:is(:hover, .is-hover) + li { scale: 1.12; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*), .skeleton, .rise, .vinyl-disc { animation: none !important; }
-  *, ::before, ::after { transition-duration: 0s !important; }
+  /* No delay either: staggered items (phone menu rows) would otherwise still pop in one by one. */
+  *, ::before, ::after { transition-duration: 0s !important; transition-delay: 0s !important; }
 }
 
 /* ---------- Base ---------- */

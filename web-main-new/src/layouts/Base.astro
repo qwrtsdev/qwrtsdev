@@ -295,7 +295,6 @@ const elsewhere = [
 							<li
 								class="rise"
 								style={`--i: ${i}`}
-								data-rail={`l${i}`}
 							>
 								{item.href ? (
 									<a
@@ -321,7 +320,7 @@ const elsewhere = [
 								)}
 							</li>
 						))}
-						<li class="rise" style="--i: 4" data-rail="l4"><ThemeToggle class="size-6 text-muted hover:text-ink" /></li>
+						<li class="rise" style="--i: 4"><ThemeToggle class="size-6 text-muted hover:text-ink" /></li>
 					</ul>
 				</nav>
 				<nav
@@ -336,7 +335,6 @@ const elsewhere = [
 							<li
 								class="rise"
 								style={`--i: ${i}`}
-								data-rail={`r${i}`}
 							>
 								{item.href ? (
 									<a
@@ -376,25 +374,6 @@ const elsewhere = [
 						))}
 					</ul>
 				</nav>
-				<script is:inline>
-					// Keep the rail magnified across a page change: the new page has no :hover until the mouse moves,
-					// so re-apply the item hovered on the previous page (saved on pageswap/pagehide) before the first paint.
-					{
-						const key = sessionStorage.getItem("rail-hover");
-						sessionStorage.removeItem("rail-hover");
-						const li =
-							key &&
-							document.querySelector(`[data-rail="${key}"]`);
-						if (li) {
-							li.classList.add("is-hover");
-							addEventListener(
-								"pointermove",
-								() => li.classList.remove("is-hover"),
-								{ once: true },
-							);
-						}
-					}
-				</script>
 				<slot />
 
 			</div>
@@ -464,31 +443,41 @@ const elsewhere = [
 			</footer>
 		</div>
 		<script is:inline>
-			// Centre the side rails on the visible part of the frame, not the whole screen (the footer takes the bottom).
-			// Inline at the end of the body so it runs before the first paint, with no jump.
+			// Side rails sit at the centre of the part of the frame you can see: the whole screen mid-page, less the footer
+			// once it scrolls into view, so they track it while scrolling. Between pages they glide to the new spot through
+			// the view transition (rails group in global.css). Inline at the end of the body so it runs before the first paint.
 			{
 				const frame = document.querySelector(".frame");
 				const rails = document.querySelectorAll(".rail");
 				const place = () => {
 					const r = frame.getBoundingClientRect();
-					const mid = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
-					for (const el of rails) el.style.top = `${mid}px`;
+					const y = Math.round((Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2);
+					for (const el of rails) el.style.top = `${y}px`;
 				};
 				place();
 				addEventListener("scroll", place, { passive: true });
-				new ResizeObserver(place).observe(frame); // also covers window resizes and late fonts/images
+				addEventListener("resize", place);
+				new ResizeObserver(place).observe(frame); // late fonts/images
+
+				// Keep the dock magnified across a page change: the new page has no :hover until the mouse moves, so magnify
+				// whichever item now sits under the pointer's last spot (saved on pageswap/pagehide), if any.
+				const pt = sessionStorage.getItem("pointer");
+				sessionStorage.removeItem("pointer");
+				const li = pt && document.elementFromPoint(...pt.split(",").map(Number))?.closest(".rail li");
+				if (li) {
+					li.classList.add("is-hover");
+					addEventListener("pointermove", () => li.classList.remove("is-hover"), { once: true });
+				}
 			}
 		</script>
 		<script>
-			// Remember the hovered rail item for the next page (read by the inline script after the rails).
+			// Remember where the mouse is, for the next page's rail magnification (inline script at the end of the body).
 			// pageswap runs before the next page starts (Chrome, Safari); pagehide covers the rest.
-			const saveRailHover = () => {
-				const li =
-					document.querySelector<HTMLElement>(".rail li:hover");
-				if (li) sessionStorage.setItem("rail-hover", li.dataset.rail!);
-			};
-			addEventListener("pageswap", saveRailHover);
-			addEventListener("pagehide", saveRailHover);
+			let pointer = "";
+			addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pointer = `${e.clientX},${e.clientY}`; }, { passive: true });
+			const savePointer = () => { if (pointer) sessionStorage.setItem("pointer", pointer); };
+			addEventListener("pageswap", savePointer);
+			addEventListener("pagehide", savePointer);
 
 			// Light/dark toggle. No saved choice = follow the system; choosing what the system already shows clears the choice.
 			const root = document.documentElement;
