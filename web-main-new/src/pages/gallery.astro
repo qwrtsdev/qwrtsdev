@@ -37,11 +37,11 @@ const photos = await Promise.all(
 				<ul data-gallery class="columns-2 gap-3 sm:columns-3">
 					{photos.map((p, i) => (
 						<li class="rise mb-3 break-inside-avoid" style={`--i: ${i}`}>
-							{/* Click: enlarged in the dialog below. No JavaScript: the link opens the large image itself. */}
+							{/* Click: enlarged in the dialog below. A button, not a link: no image address pops up in the corner on hover. */}
 							{/* Loading: the tile shows a shimmer (skeleton) at its final size, so nothing shifts; the photo fades in on top
 							    once it has loaded. Lazy: tiles on screen load right away, the rest as you scroll; the script below
 							    gives the top row high priority. */}
-							<a href={p.full} data-zoom aria-label={`ขยายรูป: ${p.alt}`} class="press skeleton block cursor-zoom-in overflow-hidden rounded-media border border-border">
+							<button type="button" data-zoom data-full={p.full} aria-label={`ขยายรูป: ${p.alt}`} class="press skeleton block w-full cursor-zoom-in overflow-hidden rounded-media border border-border p-0">
 								<Image
 									src={p.src}
 									alt={p.alt}
@@ -52,7 +52,7 @@ const photos = await Promise.all(
 									onload="this.style.opacity = 1; this.parentElement.classList.remove('skeleton')"
 									onerror="this.parentElement.classList.remove('skeleton')"
 								/>
-							</a>
+							</button>
 						</li>
 					))}
 				</ul>
@@ -96,27 +96,22 @@ const photos = await Promise.all(
 
 <script>
 	// Runs once (the page router keeps it): one listener for every visit to /gallery.
-	// Capture phase, so it runs before the router's own link handling and stops the navigation.
-	document.addEventListener(
-		"click",
-		(e) => {
-			const link = (e.target as Element).closest<HTMLAnchorElement>("a[data-zoom]");
-			const dialog = document.getElementById("zoom") as HTMLDialogElement | null;
-			if (!link || !dialog || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-			e.preventDefault();
-			const img = dialog.querySelector("img")!;
-			const tile = link.querySelector("img");
-			// Open at once with the tile's image (already loaded), then switch to the large one once it's decoded.
-			img.src = tile?.currentSrc || link.href;
-			img.alt = tile?.alt ?? "";
-			dialog.dataset.for = link.href; // which photo is open, so a late swap never lands on another one
-			dialog.showModal();
-			const large = new Image();
-			large.src = link.href;
-			large.decode().then(() => { if (dialog.open && dialog.dataset.for === link.href) img.src = link.href; }, () => {});
-		},
-		true,
-	);
+	document.addEventListener("click", (e) => {
+		const tile = (e.target as Element).closest<HTMLButtonElement>("button[data-zoom]");
+		const dialog = document.getElementById("zoom") as HTMLDialogElement | null;
+		if (!tile || !dialog) return;
+		const full = tile.dataset.full!;
+		const img = dialog.querySelector("img")!;
+		const small = tile.querySelector("img");
+		// Open at once with the tile's image (already loaded), then switch to the large one once it's decoded.
+		img.src = small?.currentSrc || full;
+		img.alt = small?.alt ?? "";
+		dialog.dataset.for = full; // which photo is open, so a late swap never lands on another one
+		dialog.showModal();
+		const large = new Image();
+		large.src = full;
+		large.decode().then(() => { if (dialog.open && dialog.dataset.for === full) img.src = full; }, () => {});
+	});
 	document.addEventListener("click", (e) => {
 		if ((e.target as Element).closest("dialog#zoom")) (document.getElementById("zoom") as HTMLDialogElement).close();
 	});
