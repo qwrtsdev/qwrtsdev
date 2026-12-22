@@ -63,7 +63,8 @@
 
 /* Loading placeholder for images and embeds; removed by their onload. */
 @utility skeleton {
-  background: linear-gradient(90deg in oklch, var(--color-border) 25%, var(--color-page) 50%, var(--color-border) 75%) 0 0 / 300% 100%;
+  /* Page colour underneath: the border token is translucent, so without it whatever sits behind (the /music vinyl) shows through. */
+  background: linear-gradient(90deg in oklch, var(--color-border) 25%, var(--color-page) 50%, var(--color-border) 75%) 0 0 / 300% 100% var(--color-page);
   animation: skeleton 1.4s ease-in-out infinite;
 }
 @keyframes skeleton { from { background-position: 100% 0; } to { background-position: 0 0; } }
