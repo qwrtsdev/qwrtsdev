@@ -139,7 +139,7 @@ export function notionLoader(): Loader {
 			const entries = [];
 			for (const { page, slug, title, raw } of posts) {
 				const updated: string = page.last_edited_time;
-				const digest = `${updated}:${FORMAT_VERSION}`;
+				const digest = `${updated}:${FORMAT_VERSION}:${page.id}`;
 				const prev = store.get(slug);
 				if (prev?.digest === digest && (prev.data.assets as string[]).every((a) => existsSync(pathOf(a)))) {
 					entries.push(prev);
@@ -191,6 +191,7 @@ export function notionLoader(): Loader {
 						cover,
 						ogImage,
 						assets,
+						notionId: page.id,
 					},
 				});
 				const rendered = await renderMarkdown(markdown);

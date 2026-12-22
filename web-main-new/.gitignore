@@ -25,3 +25,4 @@ public/notion/
 
 # jetbrains setting folder
 .idea/
+.vercel

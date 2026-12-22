@@ -3,12 +3,15 @@ import { defineConfig, fontProviders } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 
 import tailwindcss from '@tailwindcss/vite';
+import vercel from '@astrojs/vercel';
 
 // https://astro.build/config
 export default defineConfig({
   site: 'https://qwrts.dev',
   output: 'static',
   integrations: [sitemap()],
+  // Pages stay static; only /api/rebuild runs on demand (Notion webhook + daily cron).
+  adapter: vercel(),
   // Load the next page on hover, so navigation feels instant (Doherty threshold).
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   // /music cover art: downloaded and resized at build time.

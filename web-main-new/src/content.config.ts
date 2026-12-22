@@ -16,6 +16,8 @@ const posts = defineCollection({
 		cover: z.string().nullable(),
 		ogImage: z.string(),
 		assets: z.array(z.string()),
+		/** Lets /api/rebuild tell which Notion pages are live. */
+		notionId: z.string(),
 	}),
 });
 
