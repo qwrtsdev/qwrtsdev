@@ -49,7 +49,7 @@ const currentLabel = siteNav.find((item) => item.href && isCurrent(item.href, pa
 								)}
 							</li>
 						))}
-						<li class="drop" style="--i: 5"><ThemeToggle class="-ml-1 size-6 text-page/70" /></li>
+						<li class="drop" style={`--i: ${siteNav.length + 1}`}><ThemeToggle class="-ml-1 size-6 text-page/70" /></li>
 					</ul>
 				</nav>
 				<nav aria-label="Elsewhere">

@@ -6,7 +6,9 @@
     "node": ">=22.22.0"
   },
   "scripts": {
+    "predev": "node scripts/strip-gallery-metadata.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/strip-gallery-metadata.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"

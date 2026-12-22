@@ -1,0 +1,115 @@
+---
+import { getImage, Image } from "astro:assets";
+import Base from "../layouts/Base.astro";
+import { formatDate } from "../consts";
+
+// Every image in assets/gallery/ shows up here, in a random order with random tile shapes on each visit (script below).
+// Alt text from the file name: "03-sunset-at-krabi.jpg" -> "sunset at krabi"; a camera name such as
+// "20251028_224305.jpg" -> "รูปถ่าย 28 ต.ค. 2568".
+// Resized and converted to WebP at build time; the originals never reach the browser.
+const altFrom = (name: string) => {
+	const shot = name.match(/^(\d{4})(\d{2})(\d{2})[_-]\d{6}/);
+	if (shot) return `รูปถ่าย ${formatDate(new Date(`${shot[1]}-${shot[2]}-${shot[3]}T12:00:00+07:00`))}`;
+	return name.replace(/^\d+[-_ ]*/, "").replace(/[-_]+/g, " ").trim() || "รูปถ่าย";
+};
+const files = import.meta.glob<ImageMetadata>("../../assets/gallery/*.{jpg,jpeg,png,webp,avif}", { eager: true, import: "default" });
+const photos = await Promise.all(
+	Object.entries(files)
+		.sort(([a], [b]) => a.localeCompare(b))
+		.map(async ([path, src]) => ({
+			src,
+			alt: altFrom(path.split("/").pop()!.replace(/\.\w+$/, "")),
+			// Enlarged view: up to 1600px wide, never upscaled.
+			full: (await getImage({ src, width: Math.min(src.width, 1600) })).src,
+		})),
+);
+---
+
+<Base title="qwrts@gallery" description="รูปภาพที่ผมเก็บไว้">
+	{/* Just the photos: no card, title or description. The heading stays for screen readers. */}
+	<main>
+		<h1 class="sr-only">Gallery</h1>
+		{
+			photos.length === 0 ? (
+				<p class="py-12 text-center">ยังไม่มีรูปภาพ</p>
+			) : (
+				// Tiles in columns: each photo keeps its own shape, and the columns pack them without gaps.
+				<ul data-gallery class="columns-2 gap-3 sm:columns-3">
+					{photos.map((p, i) => (
+						<li class="rise mb-3 break-inside-avoid" style={`--i: ${i}`}>
+							{/* Click: enlarged in the dialog below. No JavaScript: the link opens the large image itself. */}
+							{/* Loading: the tile shows a shimmer (skeleton) at its final size, so nothing shifts; the photo fades in on top
+							    once it has loaded. The first row loads first (eager + high priority), the rest as you scroll. */}
+							<a href={p.full} data-zoom aria-label={`ขยายรูป: ${p.alt}`} class="press skeleton block cursor-zoom-in overflow-hidden rounded-media border border-border">
+								<Image
+									src={p.src}
+									alt={p.alt}
+									widths={[320, 480, 720]}
+									sizes="(min-width: 640px) 240px, 50vw"
+									loading={i < 6 ? "eager" : "lazy"}
+									fetchpriority={i < 3 ? "high" : "auto"}
+									class="h-auto w-full object-cover opacity-0 transition-opacity duration-300 ease-out"
+									onload="this.style.opacity = 1; this.parentElement.classList.remove('skeleton')"
+									onerror="this.parentElement.classList.remove('skeleton')"
+								/>
+							</a>
+						</li>
+					))}
+				</ul>
+			)
+		}
+		{/* New order and tile shapes on every visit: shuffled before the first paint, so nothing moves. Tiles are cropped
+		    to the random shape; the enlarged view still shows the whole photo. Re-runs on each page change (data-astro-rerun).
+		    Without JavaScript: file-name order, natural shapes. */}
+		<script is:inline data-astro-rerun>
+			{
+				const list = document.querySelector("[data-gallery]");
+				if (list) {
+					const shapes = ["1 / 1", "3 / 4", "4 / 3", "2 / 3", "3 / 2", "4 / 5"];
+					const items = [...list.children];
+					for (let i = items.length - 1; i > 0; i--) {
+						const j = Math.floor(Math.random() * (i + 1));
+						[items[i], items[j]] = [items[j], items[i]];
+					}
+					items.forEach((li, i) => {
+						li.style.setProperty("--i", i);
+						li.querySelector("img").style.aspectRatio = shapes[Math.floor(Math.random() * shapes.length)];
+						list.append(li);
+					});
+				}
+			}
+		</script>
+		{/* Enlarged photo. Click anywhere or press Esc to close; focus returns to the tile. */}
+		<dialog id="zoom" class="zoom" aria-label="รูปขยาย">
+			<img alt="" />
+		</dialog>
+	</main>
+</Base>
+
+<script>
+	// Runs once (the page router keeps it): one listener for every visit to /gallery.
+	// Capture phase, so it runs before the router's own link handling and stops the navigation.
+	document.addEventListener(
+		"click",
+		(e) => {
+			const link = (e.target as Element).closest<HTMLAnchorElement>("a[data-zoom]");
+			const dialog = document.getElementById("zoom") as HTMLDialogElement | null;
+			if (!link || !dialog || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+			e.preventDefault();
+			const img = dialog.querySelector("img")!;
+			const tile = link.querySelector("img");
+			// Open at once with the tile's image (already loaded), then switch to the large one once it's decoded.
+			img.src = tile?.currentSrc || link.href;
+			img.alt = tile?.alt ?? "";
+			dialog.dataset.for = link.href; // which photo is open, so a late swap never lands on another one
+			dialog.showModal();
+			const large = new Image();
+			large.src = link.href;
+			large.decode().then(() => { if (dialog.open && dialog.dataset.for === link.href) img.src = link.href; }, () => {});
+		},
+		true,
+	);
+	document.addEventListener("click", (e) => {
+		if ((e.target as Element).closest("dialog#zoom")) (document.getElementById("zoom") as HTMLDialogElement).close();
+	});
+</script>

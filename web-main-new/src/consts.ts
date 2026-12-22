@@ -15,6 +15,7 @@ export const siteNav: { label: string; href?: string }[] = [
 	{ label: "/works" },
 	{ label: "/blogs", href: "/blogs/" },
 	{ label: "/music", href: "/music/" },
+	{ label: "/gallery", href: "/gallery/" },
 ];
 
 export const elsewhere: { label: string; href?: string }[] = [
