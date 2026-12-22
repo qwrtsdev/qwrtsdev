@@ -1,14 +1,11 @@
 ---
-import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import PostList from "../../components/PostList.astro";
 import CategoryNav from "../../components/CategoryNav.astro";
+import { categoriesOf, newestPosts } from "../../lib/posts";
 
-// Featured first, then newest first.
-const posts = (await getCollection("posts")).sort(
-	(a, b) => Number(b.data.featured) - Number(a.data.featured) || b.data.published.valueOf() - a.data.published.valueOf(),
-);
-const categories = [...new Set(posts.map((p) => p.data.category))].sort();
+// Featured first (the sort is stable, so each group stays newest first).
+const posts = (await newestPosts()).sort((a, b) => Number(b.data.featured) - Number(a.data.featured));
 ---
 
 <Base title="qwrts@blogs" description="บันทึก บทความ และเรื่องราวจาก qwrtsdev: dev, tutorials, project logs, journal.">
@@ -17,7 +14,7 @@ const categories = [...new Set(posts.map((p) => p.data.category))].sort();
 			<h1 class="caret text-title font-mono font-semibold tracking-tight text-balance text-ink">//blogs</h1>
 			<p class="mt-4 text-[0.9375rem] text-pretty">รวมไดอารี่ เนื้อหาบทสอนต่างๆ และเรื่องเล่าในชีวิตของผมเอามาเล่าให้คุณได้อ่านที่นี่</p>
 		</header>
-		<CategoryNav categories={categories} />
+		<CategoryNav categories={categoriesOf(posts)} />
 		<hr class="rule" />
 		<PostList posts={posts} />
 	</main>

@@ -10,7 +10,7 @@ import sharp from "sharp";
 
 const dir = fileURLToPath(new URL("../assets/gallery/", import.meta.url));
 const files = (await readdir(dir)).filter((f) => /\.(jpe?g|png|webp|avif)$/i.test(f));
-const options = { jpeg: { quality: 92, mozjpeg: true }, png: {}, webp: { quality: 92 }, avif: { quality: 70 } };
+const options = { jpeg: { quality: 92, mozjpeg: true }, png: {}, webp: { quality: 92 }, heif: { compression: "av1", quality: 70 } }; // sharp reports AVIF as "heif"
 
 let cleaned = 0;
 for (const name of files) {

@@ -1,16 +1,15 @@
-// Links shared by the top bar, the side rails and the footer. An item without href shows dimmed until it has a page.
+export const social = {
+	GitHub: "https://github.com/qwrtsdev",
+	LinkedIn: "https://www.linkedin.com/in/qwrtsdev/",
+	YouTube: "https://youtube.com/qwertyx",
+	TikTok: "https://tiktok.com/@sillyqwrts",
+	Instagram: "https://instagram.com/qwrrrrts",
+};
 
-export const socials = [
-	{ name: "GitHub", url: "https://github.com/qwrtsdev", icon: "fa7-brands/github" },
-	{ name: "LinkedIn", url: "https://www.linkedin.com/in/qwrtsdev/", icon: "fa7-brands/linkedin" },
-	{ name: "YouTube", url: "https://youtube.com/qwertyx", icon: "fa7-brands/youtube" },
-	{ name: "TikTok", url: "https://tiktok.com/@sillyqwrts", icon: "fa7-brands/tiktok" },
-	{ name: "Instagram", url: "https://instagram.com/qwrrrrts", icon: "fa7-brands/instagram" },
-];
+/** An entry without href shows dimmed until it has a page. */
+export type NavLink = { label: string; href?: string };
 
-const url = (name: string) => socials.find((s) => s.name === name)?.url;
-
-export const siteNav: { label: string; href?: string }[] = [
+export const siteNav: NavLink[] = [
 	{ label: "/home", href: "/" },
 	{ label: "/works" },
 	{ label: "/blogs", href: "/blogs/" },
@@ -18,20 +17,21 @@ export const siteNav: { label: string; href?: string }[] = [
 	{ label: "/gallery", href: "/gallery/" },
 ];
 
-export const elsewhere: { label: string; href?: string }[] = [
+export const elsewhere: NavLink[] = [
 	{ label: "resume" },
-	{ label: "@linkedin", href: url("LinkedIn") },
-	{ label: "@github", href: url("GitHub") },
-	{ label: "@instagram", href: url("Instagram") },
-	{ label: "@youtube", href: url("YouTube") },
+	{ label: "@linkedin", href: social.LinkedIn },
+	{ label: "@github", href: social.GitHub },
+	{ label: "@instagram", href: social.Instagram },
+	{ label: "@youtube", href: social.YouTube },
 ];
 
-/** Is this nav link the current section? Same rule on the server and in the browser after a page change. */
+/** Used on the server and again in the browser after a page change (Base.astro). */
 export const isCurrent = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
-/** Post dates, always Thai (Buddhist year), Bangkok time: "21 ธ.ค. 2569". */
+/** Always Thai (Buddhist year), Bangkok time: "21 ธ.ค. 2569". */
 export const formatDate = (d: Date) => d.toLocaleDateString("th-TH", { dateStyle: "medium", timeZone: "Asia/Bangkok" });
 
-/** Category page URLs: "Project Log" -> /blogs/category/project-log/. */
-export const categorySlug = (category: string) => category.trim().toLowerCase().replace(/\s+/g, "-");
-export const categoryHref = (category: string) => `/blogs/category/${categorySlug(category)}/`;
+/** Today in Bangkok as YYYY-MM-DD: posts dated later aren't live yet. */
+export const bangkokToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+
+export const NOTION_VERSION = "2026-03-11";

@@ -1,7 +1,5 @@
 ---
-// Category filter above post lists: "ทั้งหมด" plus one link per category. Sits closer to the header
-// above it (half the page gap) since it belongs to it.
-import { categoryHref } from "../consts";
+import { categoryHref } from "../lib/posts";
 
 interface Props {
 	categories: string[];
@@ -25,7 +23,7 @@ const items = [
 					aria-current={item.active ? "page" : undefined}
 					class:list={["hit grid transition-colors duration-150 hover:text-ink", item.active && "font-medium text-ink"]}
 				>
-					{/* Reserved bold width: an invisible bold copy keeps the width fixed, so the row never shifts. */}
+					{/* The invisible bold copy keeps the width fixed, so the row never shifts. */}
 					<span class="col-start-1 row-start-1">{item.label}</span>
 					<span aria-hidden="true" class="invisible col-start-1 row-start-1 font-medium">{item.label}</span>
 				</a>

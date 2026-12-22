@@ -56,11 +56,11 @@ function media(kind: string, src: string, caption: string, size?: Size): string[
 }
 
 /**
- * Convert Notion markdown. `local` maps a source URL to its downloaded path.
+ * Convert Notion markdown. `local` maps a source URL to its downloaded path; `size` gives an image's pixel size when
+ * known, so the page reserves its space.
  * Returns markdown for renderMarkdown(), and `post()` to run on the rendered HTML
  * (fills in math and the table of contents, which the markdown parser must not touch).
  */
-/** `size` gives an image's pixel size when known, so the page reserves its space. */
 export function convert(md: string, local: (url: string) => string, warn: (m: string) => void, size: (src: string) => Size = () => undefined) {
 	const math: string[] = [];
 	const tex = (src: string, display: boolean) => {
@@ -192,7 +192,6 @@ export function convert(md: string, local: (url: string) => string, warn: (m: st
 
 	return {
 		markdown: out.join("\n").replace(/\n{3,}/g, "\n\n"),
-		/** Run on the rendered HTML: puts math and the table of contents in. */
 		post(html: string, headings: { depth: number; slug: string; text: string }[]) {
 			const toc = `<nav class="toc" aria-label="Contents"><ul>${headings
 				.map((h) => `<li class="toc-${h.depth}"><a href="#${h.slug}">${esc(h.text)}</a></li>`)

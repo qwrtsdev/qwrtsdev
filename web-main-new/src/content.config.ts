@@ -22,7 +22,6 @@ const posts = defineCollection({
 	}),
 });
 
-// /music: the Spotify playlist, fetched once per build (see loaders/spotify.ts).
 const tracks = defineCollection({
 	loader: spotifyLoader(),
 	schema: z.object({

@@ -7,25 +7,24 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { bangkokToday, NOTION_VERSION } from "../consts";
+import { download, sleep } from "./download";
 import { assetUrls, convert, FORMAT_VERSION } from "./notion-markdown";
 
 const API = "https://api.notion.com/v1";
-const NOTION_VERSION = "2026-03-11";
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // Slugs that would collide with routes under /blogs/.
 const RESERVED = new Set(["tags", "category", "rss"]);
 // Never list "Notes" here: it is private.
 const PROPS = ["Title", "Status", "Published", "Slug", "Description", "Category", "Tags", "Lang", "Featured", "Updated", "OG Image"];
-export const NOTION_HOSTED = /amazonaws\.com|X-Amz|notion-static\.com|notionusercontent\.com|file\.notion\.so/i;
+const NOTION_HOSTED = /amazonaws\.com|X-Amz|notion-static\.com|notionusercontent\.com|file\.notion\.so/i;
 
 /** Covers are also saved as small WebP copies, so cards and the hero load only the size they need. */
 const COVER_WIDTHS = [640, 1200];
-const coverAt = (cover: string, w: number) => cover.replace(/(\.\w+)?$/, `-${w}.webp`);
+export const coverAt = (cover: string, w: number) => cover.replace(/(\.\w+)?$/, `-${w}.webp`);
 export const coverSrcset = (cover: string) => COVER_WIDTHS.map((w) => `${coverAt(cover, w)} ${w}w`).join(", ");
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const text = (p: any): string => (p?.title ?? p?.rich_text ?? []).map((t: any) => t.plain_text).join("").trim();
-export const bangkokToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
 
 async function notion(token: string, path: string, init: RequestInit = {}): Promise<any> {
 	for (let attempt = 1; ; attempt++) {
@@ -70,8 +69,6 @@ async function ogBadge(publicDir: URL): Promise<Buffer> {
 	return sharp(shadow).composite([{ input: logo, top: OG.shadow - 4, left: OG.shadow }]).png().toBuffer();
 }
 
-// ---------- loader ----------
-
 export function notionLoader(): Loader {
 	return {
 		name: "notion",
@@ -88,31 +85,23 @@ export function notionLoader(): Loader {
 			const today = bangkokToday();
 
 			const pathOf = (rel: string) => new URL(`.${rel}`, config.publicDir);
-			async function download(url: string, pageId: string): Promise<string> {
+			async function save(url: string, pageId: string): Promise<string> {
 				const clean = new URL(url, "https://www.notion.so");
 				const key = clean.origin + clean.pathname; // query string changes per request
 				const dir = `/notion/${pageId}/`;
 				const name = createHash("sha1").update(key).digest("hex").slice(0, 16);
 				const have = existsSync(pathOf(dir)) && readdirSync(pathOf(dir)).find((f) => f.split(".")[0] === name);
 				if (have) return dir + have;
-				for (let attempt = 1; ; attempt++) {
-					try {
-						const res = await fetch(clean);
-						if (!res.ok) throw new Error(`HTTP ${res.status}`);
-						// Extension from the URL, else from Content-Type, so the host serves the right MIME type.
-						const type = res.headers.get("content-type")?.match(/^\w+\/([\w.+-]+)/)?.[1];
-						const ext = extname(clean.pathname).toLowerCase() || (type ? `.${type.replace("jpeg", "jpg").replace("svg+xml", "svg")}` : "");
-						await mkdir(pathOf(dir), { recursive: true });
-						await writeFile(pathOf(dir + name + ext), Buffer.from(await res.arrayBuffer()));
-						return dir + name + ext;
-					} catch (e) {
-						if (attempt >= 3) throw new Error(`Could not download a file of page ${pageId} (${key}): ${e}`);
-						await sleep(1000 * attempt);
-					}
-				}
+				const file = await download(clean).catch((e) => { throw new Error(`Could not download a file of page ${pageId} (${key}): ${e}`); });
+				// Extension from the URL, else from Content-Type, so the host serves the right MIME type.
+				const type = file.type.match(/^\w+\/([\w.+-]+)/)?.[1];
+				const ext = extname(clean.pathname).toLowerCase() || (type ? `.${type.replace("jpeg", "jpg").replace("svg+xml", "svg")}` : "");
+				await mkdir(pathOf(dir), { recursive: true });
+				await writeFile(pathOf(dir + name + ext), file.bytes);
+				return dir + name + ext;
 			}
 
-			// 1. Query
+			// Query
 			const qs = PROPS.map((p) => `filter_properties=${encodeURIComponent(p)}`).join("&");
 			const body: Record<string, unknown> = { sorts: [{ property: "Published", direction: "descending" }], page_size: 100 };
 			if (!drafts) body.filter = { and: [
@@ -127,7 +116,7 @@ export function notionLoader(): Loader {
 				cursor = r.has_more ? r.next_cursor : undefined;
 			} while (cursor);
 
-			// 2. Validate
+			// Validate
 			const bySlug = new Map<string, string>();
 			const posts: { page: any; slug: string; title: string; raw: Record<string, any> }[] = [];
 			for (const page of pages) {
@@ -155,7 +144,7 @@ export function notionLoader(): Loader {
 				posts.push({ page, slug, title: name, raw });
 			}
 
-			// 3-5. Bodies, files, render. ponytail: one post at a time, stays under Notion's 3 req/s; parallelize if builds get slow.
+			// ponytail: one post at a time stays under Notion's 3 req/s; parallelize if builds get slow.
 			const entries = [];
 			for (const { page, slug, title, raw } of posts) {
 				const updated: string = page.last_edited_time;
@@ -170,22 +159,20 @@ export function notionLoader(): Loader {
 				if (res.unknown_block_ids?.length) logger.warn(`"${title}": ${res.unknown_block_ids.length} unsupported block(s) left out`);
 
 				const files = new Map<string, string>();
+				const sizes = new Map<string, { width: number; height: number }>();
 				let firstImage: string | undefined;
 				for (const { url, image } of assetUrls(res.markdown)) {
 					if (files.has(url)) continue;
 					// Images are always copied; other media only when Notion hosts them (signed URLs expire in 1 h).
-					files.set(url, image || NOTION_HOSTED.test(url) ? await download(url, page.id) : url);
-					if (image) firstImage ??= files.get(url);
-				}
-				const sizes = new Map<string, { width: number; height: number }>();
-				for (const { url, image } of assetUrls(res.markdown)) {
-					const local = files.get(url);
-					if (!image || !local?.startsWith("/notion/") || sizes.has(local)) continue;
+					const local = image || NOTION_HOSTED.test(url) ? await save(url, page.id) : url;
+					files.set(url, local);
+					if (!image) continue;
+					firstImage ??= local;
 					const { width, height } = await sharp(fileURLToPath(pathOf(local))).metadata().catch(() => ({ width: 0, height: 0 }));
 					if (width && height) sizes.set(local, { width, height });
 				}
 				const { markdown, post } = convert(res.markdown, (u) => files.get(u) ?? u, (m) => logger.warn(`"${title}": ${m}`), (l) => sizes.get(l));
-				const cover = page.cover ? await download(page.cover[page.cover.type].url, page.id) : null;
+				const cover = page.cover ? await save(page.cover[page.cover.type].url, page.id) : null;
 				const coverSizes = cover ? COVER_WIDTHS.map((w) => coverAt(cover, w)) : [];
 				for (const [i, out] of coverSizes.entries())
 					if (!existsSync(pathOf(out)))
@@ -195,7 +182,7 @@ export function notionLoader(): Loader {
 							.toFile(fileURLToPath(pathOf(out)));
 				const ogProp = page.properties["OG Image"]?.url;
 				// Link-preview image: OG Image property, else the cover, else the first image; none = no og:image.
-				const ogSource = (ogProp && (await download(ogProp, page.id))) || cover || firstImage || null;
+				const ogSource = (ogProp && (await save(ogProp, page.id))) || cover || firstImage || null;
 				let ogImage = ogSource;
 				if (ogSource?.startsWith("/notion/")) {
 					const out = `${ogSource.replace(/\.\w+$/, "")}-og-${badgeId}.jpg`;
@@ -236,17 +223,17 @@ export function notionLoader(): Loader {
 				entries.push({ id: slug, data, digest, rendered });
 			}
 
-			// 6. Swap the store only after everything succeeded.
+			// Swap the store only after everything succeeded.
 			store.clear();
 			for (const e of entries) store.set(e);
 			logger.info(`${entries.length} ${drafts ? "post(s) incl. drafts" : "live post(s)"} from Notion`);
 
-			// 7. Delete downloaded files no post uses any more: removed or unpublished posts, replaced images.
+			// Delete files no post uses any more: removed or unpublished posts, replaced images.
 			const keep = new Set(entries.flatMap((e) => e.data.assets as string[]));
 			let removed = 0;
 			for (const dir of existsSync(pathOf("/notion/")) ? readdirSync(pathOf("/notion/")) : []) {
 				for (const file of readdirSync(pathOf(`/notion/${dir}/`)))
-					if (!keep.has(`/notion/${dir}/${file}`)) (rmSync(pathOf(`/notion/${dir}/${file}`)), removed++);
+					if (!keep.has(`/notion/${dir}/${file}`)) { rmSync(pathOf(`/notion/${dir}/${file}`)); removed++; }
 				if (!readdirSync(pathOf(`/notion/${dir}/`)).length) rmSync(pathOf(`/notion/${dir}/`), { recursive: true });
 			}
 			if (removed) logger.info(`removed ${removed} unused file(s) from public/notion/`);

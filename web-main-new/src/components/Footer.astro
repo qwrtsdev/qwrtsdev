@@ -1,6 +1,8 @@
 ---
-// Site footer, below the full-width dashed line that closes the frame. Kept across page changes (transition:persist).
-import { socials } from "../consts";
+import { social } from "../consts";
+
+// Font Awesome Brands (CC BY 4.0), from Iconify's fa7-brands set.
+const icons = import.meta.glob<ImageMetadata>("../../assets/icons/*.svg", { eager: true, import: "default" });
 
 const fullYear = new Date().getFullYear();
 ---
@@ -49,16 +51,16 @@ const fullYear = new Date().getFullYear();
 	</div>
 
 	<div class="flex flex-row gap-3 items-center">
-		{socials.map((social) => (
+		{Object.entries(social).map(([name, url]) => (
 			<a
-				href={social.url}
+				href={url}
 				target="_blank"
 				rel="noopener noreferrer"
 				class="press"
 			>
 				<img
-					src={`https://api.iconify.design/${social.icon}.svg`}
-					alt={social.name}
+					src={icons[`../../assets/icons/${name.toLowerCase()}.svg`].src}
+					alt={name}
 					width="28"
 					height="28"
 					loading="lazy"

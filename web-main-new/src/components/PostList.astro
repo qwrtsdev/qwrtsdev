@@ -1,14 +1,14 @@
 ---
 import { formatDate } from "../consts";
 import type { CollectionEntry } from "astro:content";
-import { coverSrcset } from "../loaders/notion";
+import { coverAt, coverSrcset } from "../loaders/notion";
 
 interface Props {
 	posts: CollectionEntry<"posts">[];
 }
 
 const { posts } = Astro.props;
-// Watermark icon per category (Lucide outlines, 24×24). New categories from Notion get HASH.
+// Watermark behind the card text (Lucide outlines, 24×24): star if featured, else by category; unknown ones get HASH.
 const STAR = ["M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z"];
 const HASH = ["M4 9h16", "M4 15h16", "M10 3 8 21", "M16 3l-2 18"];
 const ICONS: Record<string, string[]> = {
@@ -35,10 +35,10 @@ const watermark = (post: CollectionEntry<"posts">) => (post.data.featured ? STAR
 				<li lang={post.data.lang} class="rise" style={`--i: ${i}`}>
 					<a href={`/blogs/${post.id}/`} class="group flex h-full flex-col overflow-hidden rounded-media border border-border bg-surface transition-[border-color,box-shadow,scale] duration-200 ease-out hover:border-rule hover:shadow-lift active:scale-[0.97]">
 						{post.data.cover ? (
-							// Frame clips the zoom: on hover the picture grows inside it, the frame stays put.
+							// Clips the hover zoom.
 							<div class="relative z-10 aspect-[2/1] w-full overflow-hidden">
 							<img
-								src={post.data.cover.replace(/(\.\w+)?$/, "-640.webp")}
+								src={coverAt(post.data.cover, 640)}
 								srcset={coverSrcset(post.data.cover)}
 								sizes="(min-width: 640px) 320px, 100vw"
 								width="1200"
@@ -57,7 +57,6 @@ const watermark = (post: CollectionEntry<"posts">) => (post.data.featured ? STAR
 							<div class="relative z-10 flex aspect-[2/1] w-full items-center justify-center bg-page text-xl font-medium text-rule">#{post.data.category}</div>
 						)}
 						<div class="relative flex flex-1 flex-col p-4">
-							{/* Watermark: big faded icon behind the text (star = featured, else the category). */}
 							<svg
 								aria-hidden="true"
 								viewBox="0 0 24 24"
@@ -73,13 +72,12 @@ const watermark = (post: CollectionEntry<"posts">) => (post.data.featured ? STAR
 							<p class="relative flex w-fit max-w-full items-baseline gap-x-2 text-xs whitespace-nowrap tabular-nums" style={`view-transition-name: meta-${post.id}`}>
 								<time datetime={post.data.published.toISOString()}>{formatDate(post.data.published)}</time>
 								<span aria-hidden="true">·</span>
-								{/* One line always: whole tags only. A tag that doesn't fit wraps to a second line, which is clipped away. */}
+								{/* Whole tags only: one that doesn't fit wraps to a second line, which is clipped away. */}
 								<span class="flex h-[1lh] min-w-0 flex-wrap gap-x-[0.3em] overflow-hidden">
 									{[post.data.category, ...post.data.tags].map((t) => <span>#{t}</span>)}
 								</span>
 							</p>
 							<h2 class="relative mt-1.5 w-fit max-w-full truncate text-base leading-snug font-medium tracking-tight text-ink" style={`view-transition-name: title-${post.id}`}>{post.data.title}</h2>
-							{/* Fixed card text: meta 1 line, title 1 line, description always 2 lines tall (even short or empty), so every card matches. */}
 							<p class="relative mt-1 line-clamp-2 min-h-[2lh] text-pretty" style={`view-transition-name: desc-${post.id}`}>{post.data.description}</p>
 						</div>
 					</a>

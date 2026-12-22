@@ -1,8 +1,5 @@
 ---
-// Easter egg below the footer: the page ends at the footer as usual, and scrolling further shows an ASCII scene,
-// a lighthouse on the rocks by the sea, its beam sweeping left and right, waves breaking on the rocks. At night
-// (dark theme) the sky has twinkling stars and now and then a shooting star; by day (light theme) it's clear.
-// Drawn with an ordered (Bayer) dither. Decorative only (aria-hidden), not selectable.
+// Below the footer: a lighthouse by the sea in ASCII, drawn with an ordered (Bayer) dither. Stars only in dark mode.
 // Kept across page changes (transition:persist), so the script runs once and the animation never restarts.
 ---
 
@@ -11,10 +8,12 @@
 </div>
 
 <script>
+	import { isDark, systemDark } from "../lib/theme";
+
 	const pre = document.querySelector<HTMLPreElement>("[data-scene]")!;
 	const ramp = " .:-=+*#%@"; // dark to bright
 	const levels = ramp.length - 1;
-	// 4x4 Bayer matrix as thresholds in 0..1: neighbouring cells round up and down in a fixed pattern (the dither).
+	// 4x4 Bayer matrix as thresholds in 0..1.
 	const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 	const still = matchMedia("(prefers-reduced-motion: reduce)");
 	const LAMP = 1; // brightness the lantern is drawn with: marks lamp cells, which pulse with the beam
@@ -24,9 +23,7 @@
 	let horizon = 0, lampX = 0, lampY = 0; // in cells
 	let stars: [number, number, number][] = []; // x, y, twinkle phase
 	let foam = new Float32Array(0); // sea cells next to rock: waves break white there
-	// Stars only at night: dark theme (saved choice, else the system's). Light mode is a daytime sea.
-	const systemDark = matchMedia("(prefers-color-scheme: dark)");
-	const isDark = () => (document.documentElement.dataset.theme ?? (systemDark.matches ? "dark" : "light")) === "dark";
+	let sky = new Float32Array(0); // this frame's stars
 	let dark = isDark();
 
 	// Size the grid to the box and draw the still parts once per size, in cell units squashed so shapes keep their proportions.
@@ -34,7 +31,7 @@
 		const probe = document.createElement("span");
 		probe.textContent = "M";
 		pre.append(probe);
-		const cw = probe.getBoundingClientRect().width, ch = probe.getBoundingClientRect().height;
+		const { width: cw, height: ch } = probe.getBoundingClientRect();
 		probe.remove();
 		// Rounded up: the grid always reaches the right and bottom edges (the box clips the last partial character).
 		cols = Math.max(1, Math.ceil(pre.clientWidth / cw));
@@ -104,6 +101,7 @@
 		horizon = hy / aspect;
 		// Foam: sea cells within 2 cells of a rock.
 		foam = new Float32Array(cols * rows);
+		sky = new Float32Array(cols * rows);
 		for (let y = Math.ceil(horizon); y < rows; y++)
 			for (let x = 0; x < cols; x++) {
 				if (scene[y * cols + x] > 0) continue;
@@ -129,9 +127,9 @@
 	function draw(now: number) {
 		const t = still.matches ? 0 : now / 1000;
 		const turn = Math.cos(t * 0.8), side = Math.sign(turn) || 1, power = Math.abs(turn);
-		const field = new Float32Array(cols * rows);
+		sky.fill(0);
 		if (dark) {
-			for (const [x, y, p] of stars) field[y * cols + x] = 0.3 + 0.3 * Math.sin(t * 1.7 + p);
+			for (const [x, y, p] of stars) sky[y * cols + x] = 0.3 + 0.3 * Math.sin(t * 1.7 + p);
 			// A shooting star every 9 s: a bright head with a fading tail, across the upper sky, down to the left.
 			const k = Math.floor(t / 9), p = (t % 9) / 1.1;
 			if (p < 1 && !still.matches) {
@@ -140,7 +138,7 @@
 					const q = p - j * 0.025;
 					if (q < 0) break;
 					const x = Math.round(x0 - q * cols * 0.25), y = Math.round(y0 + (q * cols * 0.25) / (aspect * 2.2));
-					if (x >= 0 && y >= 0 && y < horizon) field[y * cols + x] = Math.max(field[y * cols + x], 0.95 - j * 0.1);
+					if (x >= 0 && y >= 0 && y < horizon) sky[y * cols + x] = Math.max(sky[y * cols + x], 0.95 - j * 0.1);
 				}
 			}
 		}
@@ -160,7 +158,7 @@
 					v += 0.35 * power * wave * Math.max(0, 1 - Math.abs(x - glint) / (cols * 0.14)) * (1 - depth * 0.5);
 					v += foam[i] * (0.35 + 0.4 * wave); // breaking waves on the rocks
 					if (y === Math.ceil(horizon)) v += 0.18; // the horizon line
-				} else if (v === 0) v = field[i]; // sky
+				} else if (v === 0) v = sky[i];
 				// Beam: a cone from the lamp, widening with distance, over the sky and sea but behind the tower.
 				const along = (x - lampX) * side;
 				if (along > 1 && scene[i] < 0.5) {
@@ -178,7 +176,7 @@
 		pre.textContent = out;
 	}
 
-	// Animate only while it's on screen and the tab is visible, at about 24 frames a second.
+	// Only while it's on screen and the tab is visible, at about 24 frames a second.
 	let visible = false, frame = 0, last = 0;
 	function loop(now: number) {
 		frame = 0;
@@ -194,8 +192,11 @@
 	document.addEventListener("visibilitychange", start);
 	still.addEventListener("change", () => (still.matches ? draw(0) : start()));
 	new ResizeObserver(layout).observe(pre);
-	// Theme switched (toggle or system): stars on or off at once.
-	const retheme = () => { dark = isDark(); draw(performance.now()); };
+	const retheme = () => {
+		if (dark === isDark()) return; // the router rewrites data-theme on every page change
+		dark = !dark;
+		draw(performance.now());
+	};
 	systemDark.addEventListener("change", retheme);
 	new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 </script>

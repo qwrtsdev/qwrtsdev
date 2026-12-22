@@ -1,0 +1,133 @@
+/* Blog post body rendered from Notion (loaders/notion-markdown.ts). */
+
+/* Masked edge on sideways-scrolling blocks: the right edge fades while there is more to scroll. */
+@property --fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes fade-end { from { --fade: 2rem; } to { --fade: 0px; } }
+
+@keyframes pulse { from { box-shadow: 0 0 0 0 oklch(0.78 0.17 145 / 0.5); } to { box-shadow: 0 0 0 8px oklch(0.78 0.17 145 / 0); } }
+
+@layer components {
+  .prose { @apply text-base leading-[1.75] text-ink break-words; hyphens: auto; }
+  .prose :where(p, li, figcaption) { text-wrap: pretty; }
+  .prose > * + * { @apply mt-4; }
+  /* More space above a heading than below: it belongs to what follows. Tight leading. */
+  .prose :where(h1, h2, h3, h4) { @apply mt-10 mb-2 font-semibold tracking-tight text-ink scroll-mt-6; text-wrap: balance; hyphens: manual; }
+  .prose h1 { @apply text-[1.75em] leading-[1.15]; }
+  .prose h2 { @apply text-[1.4em] leading-[1.2]; }
+  .prose h3 { @apply text-[1.2em] leading-snug; }
+  .prose h4 { @apply text-base leading-snug; }
+  .prose a { @apply underline decoration-rule decoration-from-font underline-offset-[0.22em] transition-[text-decoration-color] duration-150 hover:decoration-ink; }
+  .prose :where(ul, ol) { @apply pl-6; }
+  .prose ul { @apply list-disc; }
+  .prose ul ul { list-style-type: circle; }
+  .prose ul ul ul { list-style-type: square; }
+  .prose ol { @apply list-decimal; }
+  .prose ol ol { list-style-type: lower-alpha; }
+  .prose ol ol ol { list-style-type: lower-roman; }
+  .prose li + li, .prose li > :where(ul, ol) { @apply mt-1.5; }
+  .prose li::marker { @apply text-muted; }
+  .prose li:has(> input[type="checkbox"]) { @apply list-none -ml-6; }
+  .prose li > input[type="checkbox"] { @apply mr-2 accent-ink; }
+  .prose li:has(> input:checked) { @apply text-muted line-through; }
+  .prose blockquote { @apply border-l-[3px] border-current px-4 py-0.5; }
+  .prose blockquote > * + * { @apply mt-2; }
+  .prose hr { @apply my-8 h-px border-0 bg-rule; }
+  .prose sup, .prose sub { @apply ml-px; }
+  .prose :not(pre) > code { @apply rounded bg-border px-1 py-0.5 font-mono text-[0.85em]; color: light-dark(oklch(0.55 0.16 25), oklch(0.78 0.1 25)); }
+
+  /* Terminal window: title bar with dots + language, copy button (added by the script in [slug].astro). */
+  .prose .term { @apply relative overflow-hidden rounded-media bg-[#24292e]; }
+  .prose .term::before {
+    content: attr(data-language);
+    @apply block border-b border-white/10 py-1 pr-10 pl-12 font-mono text-[11px] leading-4 text-white/40;
+    /* macOS window buttons */
+    background:
+      radial-gradient(circle closest-side, #ff5f57 96%, transparent) 10px 50% / 8px 8px no-repeat,
+      radial-gradient(circle closest-side, #febc2e 96%, transparent) 22px 50% / 8px 8px no-repeat,
+      radial-gradient(circle closest-side, #28c840 96%, transparent) 34px 50% / 8px 8px no-repeat;
+  }
+  .prose .term pre { @apply overflow-x-auto rounded-none p-4 text-[13px] leading-6; hyphens: manual; }
+  .prose .term button::after { content: ""; position: absolute; inset: -6px; }
+  .prose .term button { @apply press absolute top-0 right-1.5 grid size-6 cursor-pointer place-items-center rounded text-white/40 transition-[color,background-color,scale] duration-150 hover:bg-white/10 hover:text-white; }
+  /* Icon swap: blur crossfade, never from scale 0. Green check + one pulse to confirm. */
+  .prose .term button svg { grid-area: 1 / 1; transition: opacity 200ms var(--ease-out), filter 200ms var(--ease-out), scale 200ms var(--ease-out); }
+  .prose .term button .i-done, .prose .term button[data-copied] .i-copy { opacity: 0; filter: blur(3px); scale: 0.6; }
+  .prose .term button[data-copied] .i-done { opacity: 1; filter: none; scale: 1; color: #28c840; }
+  .prose .term button[data-copied] { animation: pulse 500ms var(--ease-out); }
+  /* Masked right edge while there is more to scroll (code and tables). */
+  .prose :is(.term pre, table) {
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+    animation: fade-end linear both; animation-timeline: scroll(self inline);
+  }
+
+  .prose figure img { @apply h-auto w-full rounded-media; }
+  .prose figcaption { @apply mt-2 text-xs text-muted; }
+  .prose iframe { @apply aspect-video h-auto w-full rounded-media border border-border; }
+  .prose video, .prose audio { @apply w-full rounded-media; }
+  /* Tables scroll sideways on narrow screens instead of breaking the layout. */
+  .prose table { @apply block max-w-full overflow-x-auto border-collapse text-sm; hyphens: manual; }
+  .prose :where(th, td) { @apply border border-rule px-3 py-1.5 text-left align-top; }
+  .prose th { @apply bg-border font-medium; }
+  .prose td.num { @apply text-right tabular-nums; }
+
+  .prose .callout { @apply flex gap-3 rounded-media border border-border p-4; }
+  .prose .callout[class*="-bg"] { @apply border-transparent; }
+  .prose .callout-icon { @apply text-xl leading-7; }
+  .prose .callout > div { @apply min-w-0 flex-1; }
+  .prose .callout > div > :first-child, .prose blockquote > :first-child, .prose .column > :first-child { @apply mt-0; }
+  .prose .callout > div > * + * { @apply mt-2; }
+
+  /* Toggles: chevron turns, content opens with ease-out and closes 20% faster. */
+  .prose details { interpolate-size: allow-keywords; }
+  .prose details > summary { @apply cursor-pointer list-none select-none; }
+  .prose details > summary::-webkit-details-marker { display: none; }
+  .prose details > summary::before { content: "▸"; @apply inline-block w-6 text-muted; transition: rotate 160ms var(--ease-out); }
+  .prose details[open] > summary::before { rotate: 90deg; transition-duration: 200ms; }
+  .prose details::details-content {
+    block-size: 0; overflow: clip; opacity: 0;
+    transition: block-size 160ms var(--ease-in-out), opacity 160ms ease-in, content-visibility 160ms allow-discrete;
+  }
+  .prose details[open]::details-content { block-size: auto; opacity: 1; transition-duration: 200ms; transition-timing-function: var(--ease-out); }
+  .prose details > :not(summary) { @apply ml-6; }
+  .prose details > * + * { @apply mt-2; }
+  .prose summary.toggle-h1 { @apply text-[1.75em] font-semibold text-ink; }
+  .prose summary.toggle-h2 { @apply text-[1.4em] font-semibold text-ink; }
+  .prose summary.toggle-h3 { @apply text-[1.2em] font-semibold text-ink; }
+  .prose summary.toggle-h4 { @apply font-semibold text-ink; }
+
+  .prose .columns { @apply flex flex-col gap-6 sm:flex-row; }
+  .prose .column { @apply min-w-0 flex-1; }
+  .prose .column > * + * { @apply mt-3; }
+  .prose .toc ul { @apply list-none p-0 text-sm; }
+  .prose .toc li { @apply mt-0; }
+  .prose .toc a { @apply block rounded px-1.5 py-1 text-muted no-underline transition-colors duration-150 hover:bg-border hover:text-ink; }
+  .prose .toc-2 { @apply pl-4; }
+  .prose .toc-3 { @apply pl-8; }
+  .prose .toc-4 { @apply pl-12; }
+  .prose .n-bookmark a { @apply press flex flex-col rounded-media border border-rule px-4 py-3 no-underline transition-[background-color,scale] duration-150 hover:bg-border; }
+  /* Middle truncation: start shrinks with an ellipsis, the end of the URL stays visible. */
+  .prose .n-bookmark small { @apply flex min-w-0 text-xs text-muted; }
+  .prose .n-bookmark small .start { @apply truncate; }
+  .prose .n-bookmark small .end { @apply shrink-0 whitespace-pre; }
+  .prose .katex-display { @apply my-0 overflow-x-auto py-2; }
+
+  /* Notion colors as OKLCH: one hue each. Text: .n-red. Background: .n-red-bg, whose text is
+     tinted with the same hue. Dark mode keeps the hue and mutes the chroma. */
+  .prose :is(.n-gray, .n-gray-bg) { --h: 80; --c: 0.08; }
+  .prose :is(.n-brown, .n-brown-bg) { --h: 50; --c: 0.45; }
+  .prose :is(.n-orange, .n-orange-bg) { --h: 55; --c: 1; }
+  .prose :is(.n-yellow, .n-yellow-bg) { --h: 85; --c: 0.9; }
+  .prose :is(.n-green, .n-green-bg) { --h: 155; --c: 0.8; }
+  .prose :is(.n-blue, .n-blue-bg) { --h: 240; --c: 0.8; }
+  .prose :is(.n-purple, .n-purple-bg) { --h: 305; --c: 0.8; }
+  .prose :is(.n-pink, .n-pink-bg) { --h: 350; --c: 0.8; }
+  .prose :is(.n-red, .n-red-bg) { --h: 25; --c: 1; }
+  .prose :is(.n-gray, .n-brown, .n-orange, .n-yellow, .n-green, .n-blue, .n-purple, .n-pink, .n-red) {
+    color: light-dark(oklch(0.56 calc(0.15 * var(--c)) var(--h)), oklch(0.78 calc(0.1 * var(--c)) var(--h)));
+  }
+  .prose :is(.n-gray-bg, .n-brown-bg, .n-orange-bg, .n-yellow-bg, .n-green-bg, .n-blue-bg, .n-purple-bg, .n-pink-bg, .n-red-bg) {
+    background-color: light-dark(oklch(0.965 calc(0.03 * var(--c)) var(--h)), oklch(0.27 calc(0.04 * var(--c)) var(--h)));
+    color: light-dark(oklch(0.38 calc(0.07 * var(--c)) var(--h)), oklch(0.88 calc(0.04 * var(--c)) var(--h)));
+  }
+  .prose :where(p, blockquote, div)[class*="n-"][class$="-bg"] { @apply rounded px-2 py-1; }
+}

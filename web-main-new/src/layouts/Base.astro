@@ -8,24 +8,15 @@ import Rails from "../components/Rails.astro";
 import Topbar from "../components/Topbar.astro";
 
 interface Props {
-	title: string; // browser tab, terminal style: qwrts@path
-	shareTitle?: string; // link previews (og/twitter); defaults to title
+	title: string;
 	description?: string;
 	lang?: string;
-	image?: string; // link-preview image; only blog posts have one
+	image?: string;
 	type?: "website" | "article";
 	noindex?: boolean;
 }
 
-const {
-	title,
-	shareTitle = title,
-	description,
-	lang = "en",
-	image,
-	type = "website",
-	noindex = false,
-} = Astro.props;
+const { title, description, lang = "th", image, type = "website", noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = image && new URL(image, Astro.site);
 ---
@@ -33,45 +24,33 @@ const ogImage = image && new URL(image, Astro.site);
 <html lang={lang}>
 	<head>
 		<meta charset="utf-8" />
-		<meta
-			name="viewport"
-			content="width=device-width, initial-scale=1, viewport-fit=cover"
-		/>
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="color-scheme" content="light dark" />
-		<meta
-			name="theme-color"
-			content="#fafafa"
-			media="(prefers-color-scheme: light)"
-		/>
-		<meta
-			name="theme-color"
-			content="#121212"
-			media="(prefers-color-scheme: dark)"
-		/>
+		<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
+		{/* The saved theme, before the first paint. The inline color-scheme and its meta work even before the stylesheet
+		    arrives, so a load never starts on the system theme's blank screen.
+		    On a page change the router copies the new page's <html> attributes over this one's, so the theme goes on the
+		    incoming page before the swap. data-nav: arrived by navigation, skip the entrance animations (.rise). */}
 		<script is:inline>
-			// Before first paint: the saved theme (no flash). On a page change the router copies the new page's <html>
-			// attributes over this one's, so put the theme on the new page before the swap: it's never missing, not even for
-			// a frame (setting it after the swap flickered). Also mark the page as arrived by navigation (skips .rise).
-			// color-scheme is also set inline (and in the color-scheme meta): the browser uses it at once, before the stylesheet
-			// arrives, so a fresh load never shows the system theme's blank screen first (white when you picked dark).
-			const applyTheme = (doc) => {
-				const theme = localStorage.getItem("theme");
-				if (!theme) return;
-				doc.documentElement.dataset.theme = theme;
-				doc.documentElement.style.colorScheme = theme;
-				doc.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme);
-				for (const m of doc.querySelectorAll('meta[name="theme-color"]'))
-					m.content = theme === "dark" ? "#121212" : "#fafafa";
-			};
-			applyTheme(document);
-			document.addEventListener("astro:before-swap", (e) => {
-				applyTheme(e.newDocument);
-				e.newDocument.documentElement.dataset.nav = "";
-			});
+			{
+				const applyTheme = (doc) => {
+					const theme = localStorage.getItem("theme");
+					if (!theme) return;
+					doc.documentElement.dataset.theme = theme;
+					doc.documentElement.style.colorScheme = theme;
+					doc.querySelector('meta[name="color-scheme"]').content = theme;
+					for (const m of doc.querySelectorAll('meta[name="theme-color"]')) m.content = theme === "dark" ? "#121212" : "#fafafa";
+				};
+				applyTheme(document);
+				document.addEventListener("astro:before-swap", (e) => {
+					applyTheme(e.newDocument);
+					e.newDocument.documentElement.dataset.nav = "";
+				});
+			}
 		</script>
-		<!-- Page changes swap only the content: top bar, rails and footer stay (transition:persist). -->
+		{/* Page changes swap only the content: everything marked transition:persist stays. */}
 		<ClientRouter />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
 		<meta name="generator" content={Astro.generator} />
 		<Font cssVariable="--font-geist" preload />
@@ -81,17 +60,10 @@ const ogImage = image && new URL(image, Astro.site);
 		{noindex && <meta name="robots" content="noindex" />}
 		<link rel="canonical" href={canonical} />
 		<link rel="sitemap" href="/sitemap-index.xml" />
-		<link
-			rel="alternate"
-			type="application/rss+xml"
-			title="qwrtsdev blog"
-			href="/blogs/rss.xml"
-		/>
+		<link rel="alternate" type="application/rss+xml" title="qwrtsdev blog" href="/blogs/rss.xml" />
 		<meta property="og:type" content={type} />
-		<meta property="og:title" content={shareTitle} />
-		{description && (
-			<meta property="og:description" content={description} />
-		)}
+		<meta property="og:title" content={title} />
+		{description && <meta property="og:description" content={description} />}
 		<meta property="og:url" content={canonical} />
 		{ogImage && <meta property="og:image" content={ogImage} />}
 		<meta property="og:site_name" content="qwrtsdev" />
@@ -105,78 +77,78 @@ const ogImage = image && new URL(image, Astro.site);
 				<Rails />
 				<slot />
 			</div>
-			{/* Full-width dashed line closes the frame; the footer sits below it, outside the frame. */}
 			<div aria-hidden="true" class="dash-x"></div>
 			<Footer />
 		</div>
 		{/* Below the screen-high page: only seen by scrolling past the footer. */}
 		<FooterScene />
+		{/* Rails sit at the centre of the visible part of the frame, tracking the footer as it scrolls in. Inline at the end
+		    of the body so it runs before the first paint; the router doesn't re-run it. */}
 		<script is:inline>
-			// Runs once (the router doesn't re-run it): the parts kept across page changes are wired up here.
 			{
-				// Side rails sit at the centre of the part of the frame you can see: the whole screen mid-page, less the
-				// footer once it scrolls into view, so they track it while scrolling. Inline at the end of the body so it
-				// runs before the first paint. Each page brings a new frame, so it's looked up every time.
+				const rails = document.querySelectorAll(".rail");
+				const shown = matchMedia("(width >= 80rem)");
+				let frame;
 				const place = () => {
-					const r = document.querySelector(".frame").getBoundingClientRect();
-					const y = Math.round((Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2);
-					for (const el of document.querySelectorAll(".rail")) el.style.top = `${y}px`;
+					if (!shown.matches) return;
+					const { top, bottom } = frame.getBoundingClientRect();
+					const y = Math.round((Math.max(top, 0) + Math.min(bottom, innerHeight)) / 2);
+					for (const rail of rails) rail.style.top = `${y}px`;
 				};
-				const frameSize = new ResizeObserver(place); // late fonts/images
+				const resized = new ResizeObserver(place);
 				const watch = () => {
-					frameSize.disconnect();
-					frameSize.observe(document.querySelector(".frame"));
+					frame = document.querySelector(".frame");
+					resized.disconnect();
+					resized.observe(frame);
 					place();
 				};
 				watch();
 				addEventListener("scroll", place, { passive: true });
 				addEventListener("resize", place);
-
-				// Keep the rail item under the mouse magnified through a page change. The view transition drops :hover
-				// until the mouse moves, and hit testing (elementFromPoint) finds nothing while it runs, so match the last
-				// mouse spot against the items' boxes instead, and hold the look with .is-hover until the mouse moves.
-				let pointer;
-				addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pointer = [e.clientX, e.clientY]; }, { passive: true });
-				const holdHover = () => {
-					for (const el of document.querySelectorAll(".rail li.is-hover")) el.classList.remove("is-hover");
-					if (!pointer) return;
-					const [x, y] = pointer;
-					const li = [...document.querySelectorAll(".rail li")].find((el) => {
-						const r = el.getBoundingClientRect();
-						return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-					});
-					if (!li) return;
-					li.classList.add("is-hover");
-					addEventListener("pointermove", () => li.classList.remove("is-hover"), { once: true });
-				};
-
-				document.addEventListener("astro:before-preparation", () => {
-					holdHover(); // from the click on, so the look never drops
-				});
-
-				document.addEventListener("astro:after-swap", () => {
-					// Left through a phone menu link: close the menu at once, no close animation. The view transition already
-					// holds the open menu and slides it away (global.css), so an animated close would show twice.
-					const menu = document.getElementById("site-menu");
-					if (menu?.matches(":popover-open")) {
-						menu.style.transition = "none";
-						menu.hidePopover();
-						requestAnimationFrame(() => menu.style.removeProperty("transition"));
-					}
-
-					watch(); // rails move to the new page's spot; their view transition glides them there (global.css)
-
-					// The kept nav still marks the old page: move the mark (same rule as isCurrent in consts.ts).
-					const path = location.pathname;
-					const current = (href) => (href === "/" ? path === "/" : path.startsWith(href));
-					for (const a of document.querySelectorAll('[data-astro-transition-persist="topbar"] nav a[href^="/"], .rail a[href^="/"]'))
-						current(a.getAttribute("href")) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-					const label = document.querySelector("[data-current-label]");
-					if (label) label.textContent = document.querySelector('.rail a[aria-current="page"]')?.textContent.trim() ?? path.replace(/\/$/, "");
-
-					holdHover(); // the rails may now sit at a new height: magnify whatever is under the mouse there
-				});
+				document.addEventListener("astro:after-swap", watch);
 			}
+		</script>
+		<script>
+			import { isCurrent } from "../consts";
+
+			// The view transition drops :hover until the mouse moves, and hit testing finds nothing while it runs. So match
+			// the last mouse spot against the rail items' boxes, and hold the hovered look (.is-hover) until the mouse moves.
+			const items = document.querySelectorAll(".rail li");
+			let pointer: [number, number] | undefined;
+			addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pointer = [e.clientX, e.clientY]; }, { passive: true });
+			const holdHover = () => {
+				for (const li of items) li.classList.remove("is-hover");
+				if (!pointer) return;
+				const [x, y] = pointer;
+				const under = [...items].find((li) => {
+					const r = li.getBoundingClientRect();
+					return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+				});
+				if (!under) return;
+				under.classList.add("is-hover");
+				addEventListener("pointermove", () => under.classList.remove("is-hover"), { once: true });
+			};
+			document.addEventListener("astro:before-preparation", holdHover);
+
+			document.addEventListener("astro:after-swap", () => {
+				// Left through a phone menu link: close it without its animation, since the view transition already holds
+				// the open menu and slides it away (global.css).
+				const menu = document.getElementById("site-menu")!;
+				if (menu.matches(":popover-open")) {
+					menu.style.transition = "none";
+					menu.hidePopover();
+					requestAnimationFrame(() => menu.style.removeProperty("transition"));
+				}
+
+				// The kept nav still marks the old page.
+				const path = location.pathname;
+				for (const a of document.querySelectorAll('.rail a[href^="/"], [data-astro-transition-persist="topbar"] nav a[href^="/"]'))
+					isCurrent(a.getAttribute("href")!, path) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+				document.querySelector("[data-current-label]")!.textContent =
+					document.querySelector('.rail a[aria-current="page"]')?.textContent?.trim() ?? path.replace(/\/$/, "");
+
+				holdHover(); // the rails may have moved: whatever is under the mouse now
+			});
 		</script>
 	</body>
 </html>

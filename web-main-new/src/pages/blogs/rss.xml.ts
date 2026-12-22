@@ -1,14 +1,13 @@
 import rss from "@astrojs/rss";
 import type { APIContext } from "astro";
-import { getCollection } from "astro:content";
+import { newestPosts } from "../../lib/posts";
 
 export async function GET(context: APIContext) {
-	const posts = (await getCollection("posts")).sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf());
 	return rss({
 		title: "qwrtsdev blog",
 		description: "Dev notes, tutorials, project logs and journal.",
 		site: new URL("/blogs/", context.site),
-		items: posts.map((p) => ({
+		items: (await newestPosts()).map((p) => ({
 			title: p.data.title,
 			description: p.data.description,
 			pubDate: p.data.published,

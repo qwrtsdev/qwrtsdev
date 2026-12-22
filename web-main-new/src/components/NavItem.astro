@@ -1,0 +1,31 @@
+---
+// One nav entry: internal link, external link (new tab, with an icon), or dimmed text while it has no page.
+import { isCurrent, type NavLink } from "../consts";
+
+interface Props {
+	item: NavLink;
+	class: string;
+	dim?: string;
+	icon?: string;
+}
+
+const { item: { label, href }, class: className, dim = "text-muted/50", icon = "size-3.5" } = Astro.props;
+---
+
+{
+	!href ? (
+		<span class={dim}>{label}</span>
+	) : href.startsWith("/") ? (
+		<a href={href} aria-current={isCurrent(href, Astro.url.pathname) ? "page" : undefined} class={className}>{label}</a>
+	) : (
+		<a href={href} target="_blank" rel="noopener" class={className}>
+			{label}
+			<svg viewBox="0 0 24 24" class={icon} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M15 3h6v6" />
+				<path d="M10 14 21 3" />
+				<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+			</svg>
+			<span class="sr-only">(opens in a new tab)</span>
+		</a>
+	)
+}

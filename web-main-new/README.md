@@ -1,43 +1,27 @@
-# Astro Starter Kit: Minimal
+# qwrts.dev
 
-```sh
-npm create astro@latest -- --template minimal
-```
+Personal site: Astro (static) and Tailwind CSS v4, hosted on Vercel.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+- **Blog** (`/blogs`): a Notion database, read at build time by `src/loaders/notion.ts`.
+- **Music** (`/music`): a public Spotify playlist, read at build time by `src/loaders/spotify.ts`.
+- **Gallery** (`/gallery`): every image in `assets/gallery/`.
+- **Rebuilds**: `src/pages/api/rebuild.ts` starts a deploy when a post changes in Notion (webhook) and once a day (`vercel.json`).
 
-## 🚀 Project Structure
+## Commands
 
-Inside of your Astro project, you'll see the following folders and files:
+| Command | Action |
+| :-- | :-- |
+| `npm run dev` | Dev server at `localhost:4321` (`-- --host` for other devices). Type `s` + Enter to fetch Notion and Spotify again. |
+| `npm run build` | Production build |
+| `npm test` | Checks the Notion converter against a saved response |
 
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
-```
+`dev` and `build` first strip metadata from new gallery photos. Run `node scripts/strip-gallery-metadata.mjs` before committing photos added while the dev server was running.
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+## Environment variables
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+| Name | Where | |
+| :-- | :-- | :-- |
+| `NOTION_TOKEN`, `NOTION_DATA_SOURCE_ID` | `.env`, Vercel | Required |
+| `SPOTIFY_PLAYLIST_ID` | `.env`, Vercel | Optional, another playlist |
+| `NOTION_INCLUDE_DRAFTS=true` | `.env` | Shows drafts in dev |
+| `VERCEL_DEPLOY_HOOK`, `NOTION_WEBHOOK_SECRET`, `CRON_SECRET` | Vercel | For `/api/rebuild` |

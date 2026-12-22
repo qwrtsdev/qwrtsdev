@@ -7,6 +7,7 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { download } from "./download";
 
 const playlistId = import.meta.env.SPOTIFY_PLAYLIST_ID || "5Ruk4LEhjCofK2TQGEe5KP";
 export const playlistUrl = `https://open.spotify.com/playlist/${playlistId}`;
@@ -15,7 +16,6 @@ export const playlistUrl = `https://open.spotify.com/playlist/${playlistId}`;
 // dev server nor the image pipeline fetches i.scdn.co per size: that CDN drops requests now and then.
 const COVER_WIDTHS = [240, 360, 480];
 export const coverSrcset = (cover: string) => COVER_WIDTHS.map((w) => `${cover}-${w}.webp ${w}w`).join(", ");
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function spotifyLoader(): Loader {
 	return {
@@ -26,30 +26,25 @@ export function spotifyLoader(): Loader {
 			async function saveCover(hash: string): Promise<string | undefined> {
 				const base = `/music/${hash}`;
 				if (COVER_WIDTHS.every((w) => existsSync(pathOf(`${base}-${w}.webp`)))) return base;
-				for (let attempt = 1; ; attempt++) {
-					try {
-						const res = await fetch(`https://i.scdn.co/image/ab67616d0000b273${hash}`);
-						if (!res.ok) throw new Error(`HTTP ${res.status}`);
-						const image = Buffer.from(await res.arrayBuffer());
-						await mkdir(pathOf("/music/"), { recursive: true });
-						for (const w of COVER_WIDTHS)
-							await sharp(image).resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 }).toFile(pathOf(`${base}-${w}.webp`));
-						return base;
-					} catch (e) {
-						if (attempt >= 3) { logger.warn(`cover ${hash}: ${e}`); return undefined; }
-						await sleep(1000 * attempt);
-					}
+				try {
+					const { bytes } = await download(`https://i.scdn.co/image/ab67616d0000b273${hash}`);
+					await mkdir(pathOf("/music/"), { recursive: true });
+					for (const w of COVER_WIDTHS)
+						await sharp(bytes).resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 }).toFile(pathOf(`${base}-${w}.webp`));
+					return base;
+				} catch (e) {
+					logger.warn(`cover ${hash}: ${e}`);
 				}
 			}
 
-			let list: { uri: string; title: string; subtitle: string }[] = [];
+			let list: { uri: string; title: string; subtitle: string }[];
 			try {
-				const html = await (await fetch(`https://open.spotify.com/embed/playlist/${playlistId}`)).text();
+				const html = (await download(`https://open.spotify.com/embed/playlist/${playlistId}`)).bytes.toString();
 				const data = JSON.parse(html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s)?.[1] ?? "null");
 				list = (data?.props?.pageProps?.state?.data?.entity?.trackList ?? []).filter((t: any) => t.uri?.startsWith("spotify:track:"));
+				if (!list.length) throw new Error("no tracks found");
 			} catch (e) {
-				// Keep the last good list rather than wiping it.
-				logger.warn(`could not read the Spotify embed: ${e}`);
+				logger.warn(`could not read the Spotify embed, keeping the last good list: ${e}`);
 				return;
 			}
 			const tracks = await Promise.all(
@@ -74,7 +69,6 @@ export function spotifyLoader(): Loader {
 			const old = existsSync(pathOf("/music/")) ? readdirSync(pathOf("/music/")).filter((f) => !keep.has(`/music/${f}`)) : [];
 			for (const f of old) rmSync(pathOf(`/music/${f}`));
 			if (old.length) logger.info(`removed ${old.length} unused cover file(s) from public/music/`);
-			if (!tracks.length) logger.warn("no tracks: /music shows the empty state.");
 		},
 	};
 }

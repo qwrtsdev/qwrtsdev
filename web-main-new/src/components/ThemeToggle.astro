@@ -1,6 +1,10 @@
 ---
-// Light/dark switch (moon in light mode, sun in dark). Every toggle sits in a part kept across page changes,
+// Moon in light mode, sun in dark. Every toggle sits in a part kept across page changes (transition:persist),
 // so the script runs once and its buttons stay valid.
+interface Props {
+	class?: string;
+}
+
 const { class: className } = Astro.props;
 ---
 
@@ -10,70 +14,55 @@ const { class: className } = Astro.props;
 </button>
 
 <script>
-	// Light/dark toggle. No saved choice = follow the system; choosing what the system already shows clears the choice.
+	import { isDark, systemDark } from "../lib/theme";
+
+	// No saved choice = follow the system; choosing what the system already shows clears the choice.
 	const root = document.documentElement;
 	const buttons = document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]");
-	const system = matchMedia("(prefers-color-scheme: dark)");
-	const isDark = () =>
-		(root.dataset.theme ?? (system.matches ? "dark" : "light")) ===
-		"dark";
+	const setMeta = (name: string, content: string) => {
+		for (const m of document.querySelectorAll<HTMLMetaElement>(`meta[name="${name}"]`)) m.content = content;
+	};
 	const sync = () => {
-		for (const b of buttons)
-			b.ariaLabel = isDark()
-				? "Switch to light theme"
-				: "Switch to dark theme";
-		for (const m of document.querySelectorAll<HTMLMetaElement>(
-			'meta[name="theme-color"]',
-		))
-			m.content = isDark() ? "#121212" : "#fafafa";
+		for (const b of buttons) b.ariaLabel = isDark() ? "Switch to light theme" : "Switch to dark theme";
+		setMeta("theme-color", isDark() ? "#121212" : "#fafafa");
 	};
 	sync();
-	system.addEventListener("change", sync);
+	systemDark.addEventListener("change", sync);
+
 	for (const button of buttons) button.addEventListener("click", () => {
 		const next = isDark() ? "light" : "dark";
 		const apply = () => {
-			// Also the inline color-scheme and its meta that Base.astro's head script sets before the first paint.
-			const meta = document.querySelector('meta[name="color-scheme"]');
-			if (next === (system.matches ? "dark" : "light")) {
+			if (next === (systemDark.matches ? "dark" : "light")) {
 				delete root.dataset.theme;
 				root.style.removeProperty("color-scheme");
-				meta?.setAttribute("content", "light dark");
+				setMeta("color-scheme", "light dark");
 				localStorage.removeItem("theme");
 			} else {
 				root.dataset.theme = next;
 				root.style.colorScheme = next;
-				meta?.setAttribute("content", next);
+				setMeta("color-scheme", next);
 				localStorage.setItem("theme", next);
 			}
 			sync();
 		};
-		if (
-			!document.startViewTransition ||
-			matchMedia("(prefers-reduced-motion: reduce)").matches
-		)
-			return apply();
+		if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+
 		// Reveal the new theme in a circle that grows from the button.
 		const r = button.getBoundingClientRect();
-		const x = r.left + r.width / 2;
-		const y = r.top + r.height / 2;
+		const x = r.left + r.width / 2, y = r.top + r.height / 2;
 		root.style.setProperty("--reveal-x", `${x}px`);
 		root.style.setProperty("--reveal-y", `${y}px`);
-		root.style.setProperty(
-			"--reveal-r",
-			`${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`,
-		);
-		// During the reveal the page is a snapshot, so :hover drops and isn't re-checked until the mouse
-		// moves. Hold the hovered look (and the rail's magnification) until then.
-		// Only with a mouse: a tap leaves a sticky :hover and no pointermove follows, so the class would never clear.
-		const held = (matchMedia("(hover: hover) and (pointer: fine)").matches ? [button, button.closest("li")] : []).filter((el) => el?.matches(":hover")) as Element[];
+		root.style.setProperty("--reveal-r", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+
+		// The reveal is a snapshot: :hover drops and isn't re-checked until the mouse moves, so hold the hovered look.
+		// Mouse only: a tap leaves a sticky :hover and no pointermove follows, so the class would never clear.
+		const held = (matchMedia("(hover: hover) and (pointer: fine)").matches ? [button, button.closest("li")] : [])
+			.filter((el) => el?.matches(":hover")) as Element[];
 		for (const el of held) el.classList.add("is-hover");
 		root.classList.add("theme-switch");
-		document
-			.startViewTransition(apply)
-			.finished.finally(() => {
-				root.classList.remove("theme-switch");
-				// Real :hover takes over from the next move after the reveal.
-				addEventListener("pointermove", () => held.forEach((el) => el.classList.remove("is-hover")), { once: true });
-			});
+		document.startViewTransition(apply).finished.finally(() => {
+			root.classList.remove("theme-switch");
+			addEventListener("pointermove", () => held.forEach((el) => el.classList.remove("is-hover")), { once: true });
+		});
 	});
 </script>

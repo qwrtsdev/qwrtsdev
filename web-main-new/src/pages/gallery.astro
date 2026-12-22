@@ -3,10 +3,8 @@ import { getImage, Image } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import { formatDate } from "../consts";
 
-// Every image in assets/gallery/ shows up here, in a random order with random tile shapes on each visit (script below).
-// Alt text from the file name: "03-sunset-at-krabi.jpg" -> "sunset at krabi"; a camera name such as
+// Every image in assets/gallery/ shows up here. Alt text from the file name: "03-sunset-at-krabi.jpg" -> "sunset at krabi"; a camera name such as
 // "20251028_224305.jpg" -> "รูปถ่าย 28 ต.ค. 2568".
-// Resized and converted to WebP at build time; the originals never reach the browser.
 const altFrom = (name: string) => {
 	const shot = name.match(/^(\d{4})(\d{2})(\d{2})[_-]\d{6}/);
 	if (shot) return `รูปถ่าย ${formatDate(new Date(`${shot[1]}-${shot[2]}-${shot[3]}T12:00:00+07:00`))}`;
@@ -19,32 +17,27 @@ const photos = await Promise.all(
 		.map(async ([path, src]) => ({
 			src,
 			alt: altFrom(path.split("/").pop()!.replace(/\.\w+$/, "")),
-			// Enlarged view: up to 1600px wide, never upscaled.
 			full: (await getImage({ src, width: Math.min(src.width, 1600) })).src,
 		})),
 );
 ---
 
 <Base title="qwrts@gallery" description="รูปภาพที่ผมเก็บไว้">
-	{/* Just the photos: no card, title or description. The heading stays for screen readers. */}
 	<main>
 		<h1 class="sr-only">Gallery</h1>
 		{
 			photos.length === 0 ? (
 				<p class="py-12 text-center">ยังไม่มีรูปภาพ</p>
 			) : (
-				// Tiles in columns: each photo keeps its own shape, and the columns pack them without gaps.
 				<ul data-gallery class="columns-2 gap-3 sm:columns-3">
 					{photos.map((p, i) => (
 						<li class="rise mb-3 break-inside-avoid" style={`--i: ${i}`}>
-							{/* Click: enlarged in the dialog below. A button, not a link: no image address pops up in the corner on hover. */}
-							{/* Loading: the tile shows a shimmer (skeleton) at its final size, so nothing shifts; the photo fades in on top
-							    once it has loaded. Lazy: tiles on screen load right away, the rest as you scroll; the script below
-							    gives the top row high priority. */}
+							{/* A button, not a link: no image address pops up in the corner on hover. */}
 							<button type="button" data-zoom data-full={p.full} aria-label={`ขยายรูป: ${p.alt}`} class="press skeleton block w-full cursor-zoom-in overflow-hidden rounded-media border border-border p-0">
 								<Image
 									src={p.src}
 									alt={p.alt}
+									width={Math.min(p.src.width, 720)}
 									widths={[320, 480, 720]}
 									sizes="(min-width: 640px) 240px, 50vw"
 									loading="lazy"
@@ -58,9 +51,8 @@ const photos = await Promise.all(
 				</ul>
 			)
 		}
-		{/* New order and tile shapes on every visit, then the entrance order by row: all before the first paint, so nothing moves. Tiles are cropped
-		    to the random shape; the enlarged view still shows the whole photo. Re-runs on each page change (data-astro-rerun).
-		    Without JavaScript: file-name order, natural shapes. */}
+		{/* New order and tile shapes on every visit, before the first paint so nothing moves. Columns fill top to bottom, so
+		    list order isn't what you see: --i numbers the tiles by where they sit, and they rise row by row. */}
 		<script is:inline data-astro-rerun>
 			{
 				const list = document.querySelector("[data-gallery]");
@@ -75,8 +67,6 @@ const photos = await Promise.all(
 						li.querySelector("img").style.aspectRatio = shapes[Math.floor(Math.random() * shapes.length)];
 						list.append(li);
 					});
-					// Columns fill top to bottom, so list order isn't what you see. Number the tiles by where they sit on
-					// screen (top first, then left to right): they rise row 1, row 2, row 3… and the top row loads first.
 					[...list.children]
 						.map((li) => [li, li.getBoundingClientRect()])
 						.sort(([, a], [, b]) => a.top - b.top || a.left - b.left)
@@ -87,7 +77,6 @@ const photos = await Promise.all(
 				}
 			}
 		</script>
-		{/* Enlarged photo. Click anywhere or press Esc to close; focus returns to the tile. */}
 		<dialog id="zoom" class="zoom" aria-label="รูปขยาย">
 			<img alt="" />
 		</dialog>
@@ -95,24 +84,21 @@ const photos = await Promise.all(
 </Base>
 
 <script>
-	// Runs once (the page router keeps it): one listener for every visit to /gallery.
 	document.addEventListener("click", (e) => {
-		const tile = (e.target as Element).closest<HTMLButtonElement>("button[data-zoom]");
-		const dialog = document.getElementById("zoom") as HTMLDialogElement | null;
-		if (!tile || !dialog) return;
+		const target = e.target as Element;
+		const dialog = document.querySelector<HTMLDialogElement>("#zoom");
+		if (dialog?.contains(target)) return dialog.close();
+		const tile = target.closest<HTMLElement>("[data-zoom]");
+		if (!dialog || !tile) return;
 		const full = tile.dataset.full!;
-		const img = dialog.querySelector("img")!;
-		const small = tile.querySelector("img");
+		const img = dialog.querySelector("img")!, small = tile.querySelector("img")!;
 		// Open at once with the tile's image (already loaded), then switch to the large one once it's decoded.
-		img.src = small?.currentSrc || full;
-		img.alt = small?.alt ?? "";
+		img.src = small.currentSrc || full;
+		img.alt = small.alt;
 		dialog.dataset.for = full; // which photo is open, so a late swap never lands on another one
 		dialog.showModal();
 		const large = new Image();
 		large.src = full;
 		large.decode().then(() => { if (dialog.open && dialog.dataset.for === full) img.src = full; }, () => {});
-	});
-	document.addEventListener("click", (e) => {
-		if ((e.target as Element).closest("dialog#zoom")) (document.getElementById("zoom") as HTMLDialogElement).close();
 	});
 </script>

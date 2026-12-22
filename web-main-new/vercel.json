@@ -1,3 +1,9 @@
 {
-  "crons": [{ "path": "/api/rebuild", "schedule": "5 17 * * *" }]
+  "crons": [{ "path": "/api/rebuild", "schedule": "5 17 * * *" }],
+  "headers": [
+    {
+      "source": "/(music|notion)/(.*)\\.(webp|jpg|png)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ]
 }
