@@ -12,7 +12,7 @@ const currentLabel = siteNav.find((item) => item.href && isCurrent(item.href, pa
 <header
 	transition:persist="topbar"
 	style="view-transition-name: topbar"
-	class="sticky top-0 z-20 -mx-4 -mt-4 -mb-10 self-stretch topbar-fade px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-8 font-mono text-sm xl:hidden"
+	class="select-none sticky top-0 z-20 -mx-4 -mt-4 -mb-10 self-stretch topbar-fade px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-8 font-mono text-sm xl:hidden"
 >
 	{/* Phones: current page + a menu button (the open menu shows only the close button up top). The menu is a shade in the ink colour (dark on light, light on
 	    dark) that slides down over the top ~35% of the screen, with film grain; the links drop into place one by one.

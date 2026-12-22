@@ -1,14 +1,25 @@
 ---
 import Base from "../layouts/Base.astro";
+
+// "404" in FIGlet's standard font. Screen readers get the plain heading instead.
+// Grows with the screen up to tablets; on xl+ the page sits in a narrow frame between the rails, so it steps back down.
+const art = String.raw`
+ _  _     ___    _  _
+| || |   / _ \  | || |
+| || |_ | | | | | || |_
+|__   _|| |_| | |__   _|
+   |_|   \___/     |_|`.slice(1);
 ---
 
-<Base title="404 · qwrtsdev" noindex>
+<Base title="qwrts@404" noindex>
 	<main>
-		<div class="card pt-9 pb-11 text-center">
-			<p class="text-xl font-medium tracking-tight text-ink">404</p>
-			<p class="mt-1">ไม่พบหน้านี้</p>
+		<!-- Optical centre: a little less space on top than below. -->
+		<div class="pt-9 pb-11 text-center">
+			<h1 class="sr-only">404</h1>
+			<pre aria-hidden="true" class="select-none inline-block text-left font-mono text-[clamp(1.25rem,0.9rem+1.8vw,2rem)] leading-[1.1] xl:text-[1.375rem] text-ink">{art}</pre>
+			<p class="mt-6">ไม่พบหน้านี้</p>
 			<p>Page not found.</p>
-			<a href="/" class="press mt-5 inline-flex h-9 items-center rounded-media border border-rule px-4 text-sm text-ink transition-colors hover:bg-border">กลับหน้าแรก</a>
+			<a href="/" class="press select-none mt-5 inline-flex h-9 items-center rounded-media border border-rule px-4 text-sm text-ink transition-colors hover:bg-border">กลับหน้าแรก</a>
 		</div>
 	</main>
 </Base>

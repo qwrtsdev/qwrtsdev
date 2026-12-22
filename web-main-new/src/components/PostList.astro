@@ -1,4 +1,5 @@
 ---
+import { formatDate } from "../consts";
 import type { CollectionEntry } from "astro:content";
 import { coverSrcset } from "../loaders/notion";
 
@@ -19,8 +20,6 @@ const ICONS: Record<string, string[]> = {
 };
 const watermark = (post: CollectionEntry<"posts">) => (post.data.featured ? STAR : (ICONS[post.data.category] ?? HASH));
 
-const formatDate = (d: Date, lang: string) =>
-	d.toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { dateStyle: "medium", timeZone: "Asia/Bangkok" });
 ---
 
 {
@@ -71,12 +70,17 @@ const formatDate = (d: Date, lang: string) =>
 							>
 								{watermark(post).map((d) => <path d={d} />)}
 							</svg>
-							<p class="relative flex w-fit flex-wrap items-baseline gap-x-3 text-xs tabular-nums" style={`view-transition-name: meta-${post.id}`}>
-								<time datetime={post.data.published.toISOString()}>{formatDate(post.data.published, post.data.lang)}</time>
-								<span>#{post.data.category}{post.data.tags.map((tag) => ` #${tag}`)}</span>
+							<p class="relative flex w-fit max-w-full items-baseline gap-x-2 text-xs whitespace-nowrap tabular-nums" style={`view-transition-name: meta-${post.id}`}>
+								<time datetime={post.data.published.toISOString()}>{formatDate(post.data.published)}</time>
+								<span aria-hidden="true">·</span>
+								{/* One line always: whole tags only. A tag that doesn't fit wraps to a second line, which is clipped away. */}
+								<span class="flex h-[1lh] min-w-0 flex-wrap gap-x-[0.3em] overflow-hidden">
+									{[post.data.category, ...post.data.tags].map((t) => <span>#{t}</span>)}
+								</span>
 							</p>
-							<h2 class="relative mt-1.5 line-clamp-2 w-fit text-base leading-snug font-medium tracking-tight text-balance text-ink" style={`view-transition-name: title-${post.id}`}>{post.data.title}</h2>
-							{post.data.description && <p class="relative mt-1 line-clamp-2 text-pretty" style={`view-transition-name: desc-${post.id}`}>{post.data.description}</p>}
+							<h2 class="relative mt-1.5 w-fit max-w-full truncate text-base leading-snug font-medium tracking-tight text-ink" style={`view-transition-name: title-${post.id}`}>{post.data.title}</h2>
+							{/* Fixed card text: meta 1 line, title 1 line, description always 2 lines tall (even short or empty), so every card matches. */}
+							<p class="relative mt-1 line-clamp-2 min-h-[2lh] text-pretty" style={`view-transition-name: desc-${post.id}`}>{post.data.description}</p>
 						</div>
 					</a>
 				</li>

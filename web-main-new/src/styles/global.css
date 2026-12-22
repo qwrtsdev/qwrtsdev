@@ -186,6 +186,13 @@
 }
 
 /* White box with hairline border; the building block of every section. */
+/* Page and post titles: fluid 28px to 40px, tight leading, no invisible space above or below the letters. */
+@utility text-title {
+  font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.5rem);
+  line-height: 1.1;
+  text-box: trim-both cap alphabetic;
+}
+
 @utility card {
   @apply rounded-card border border-border bg-surface px-5 py-4;
 }
@@ -240,6 +247,8 @@
 /* Page frame drawn with gradients instead of dashed borders, so the dash rhythm is ours. Each side line and the cross where it
    meets the footer line are one pseudo-element, so they round to the same pixel. Every line stops 4px short of a cross. */
 .frame { border-inline: 2px solid transparent; }
+/* Every page's content: centred in the frame when it's shorter than the screen; long pages start at the top as usual. */
+.frame > main { margin-block: auto; }
 .frame::before, .frame::after {
   content: ""; position: absolute; top: 0; bottom: -8px; width: 22px; pointer-events: none;
   --c: color-mix(in oklch, var(--color-muted) 55%, var(--color-page));

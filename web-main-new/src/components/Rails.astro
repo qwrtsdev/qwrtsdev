@@ -9,7 +9,7 @@ import { elsewhere, isCurrent, siteNav } from "../consts";
 const path = Astro.url.pathname;
 ---
 
-<nav aria-label="Site" class="absolute inset-y-0 right-full mr-8 hidden font-mono text-base xl:block">
+<nav aria-label="Site" class="select-none absolute inset-y-0 right-full mr-8 hidden font-mono text-base xl:block">
 	<ul
 		transition:persist="rail-left"
 		style="view-transition-name: rail-left"
@@ -29,7 +29,7 @@ const path = Astro.url.pathname;
 		<li class="rise" style="--i: 4"><ThemeToggle class="size-6 text-muted hover:text-ink" /></li>
 	</ul>
 </nav>
-<nav aria-label="Elsewhere" class="absolute inset-y-0 left-full ml-8 hidden font-mono text-base xl:block">
+<nav aria-label="Elsewhere" class="select-none absolute inset-y-0 left-full ml-8 hidden font-mono text-base xl:block">
 	<ul
 		transition:persist="rail-right"
 		style="view-transition-name: rail-right"
