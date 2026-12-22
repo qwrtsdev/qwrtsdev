@@ -1,0 +1,200 @@
+---
+// Easter egg below the footer: the page ends at the footer as usual, and scrolling further shows an ASCII scene,
+// a lighthouse on the rocks by the sea, its beam sweeping left and right, waves breaking on the rocks. At night
+// (dark theme) the sky has twinkling stars and now and then a shooting star; by day (light theme) it's clear.
+// Drawn with an ordered (Bayer) dither. Decorative only (aria-hidden), not selectable.
+// Kept across page changes (transition:persist), so the script runs once and the animation never restarts.
+---
+
+<div transition:persist="footer-scene" aria-hidden="true" class="w-full select-none overflow-hidden pb-[env(safe-area-inset-bottom)]">
+	<pre data-scene class="scene-fade h-[clamp(18rem,56vh,34rem)] overflow-hidden font-mono text-[10px] leading-none text-ink/80"></pre>
+</div>
+
+<script>
+	const pre = document.querySelector<HTMLPreElement>("[data-scene]")!;
+	const ramp = " .:-=+*#%@"; // dark to bright
+	const levels = ramp.length - 1;
+	// 4x4 Bayer matrix as thresholds in 0..1: neighbouring cells round up and down in a fixed pattern (the dither).
+	const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+	const still = matchMedia("(prefers-reduced-motion: reduce)");
+	const LAMP = 1; // brightness the lantern is drawn with: marks lamp cells, which pulse with the beam
+
+	let cols = 0, rows = 0, aspect = 2; // aspect: a cell's height in cell widths
+	let scene = new Float32Array(0); // the still parts (tower, rocks, lamp), 0..1; 0 = sky or sea
+	let horizon = 0, lampX = 0, lampY = 0; // in cells
+	let stars: [number, number, number][] = []; // x, y, twinkle phase
+	let foam = new Float32Array(0); // sea cells next to rock: waves break white there
+	// Stars only at night: dark theme (saved choice, else the system's). Light mode is a daytime sea.
+	const systemDark = matchMedia("(prefers-color-scheme: dark)");
+	const isDark = () => (document.documentElement.dataset.theme ?? (systemDark.matches ? "dark" : "light")) === "dark";
+	let dark = isDark();
+
+	// Size the grid to the box and draw the still parts once per size, in cell units squashed so shapes keep their proportions.
+	function layout() {
+		const probe = document.createElement("span");
+		probe.textContent = "M";
+		pre.append(probe);
+		const cw = probe.getBoundingClientRect().width, ch = probe.getBoundingClientRect().height;
+		probe.remove();
+		// Rounded up: the grid always reaches the right and bottom edges (the box clips the last partial character).
+		cols = Math.max(1, Math.ceil(pre.clientWidth / cw));
+		rows = Math.max(1, Math.ceil(pre.clientHeight / ch));
+		aspect = ch / cw;
+
+		const s = 2, canvas = document.createElement("canvas");
+		canvas.width = cols * s;
+		canvas.height = rows * s;
+		const ctx = canvas.getContext("2d")!;
+		ctx.scale(s, s / aspect);
+		const W = cols, H = rows * aspect; // drawing area in cell widths
+		const grey = (v: number) => `rgb(${v * 255} ${v * 255} ${v * 255})`;
+		const shape = (points: number[][], v: number) => {
+			ctx.beginPath();
+			points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+			ctx.closePath();
+			ctx.fillStyle = grey(v);
+			ctx.fill();
+		};
+
+		const hy = H * 0.68; // horizon
+		const lx = W * (cols < 110 ? 0.66 : 0.74); // lighthouse x
+		const base = hy - H * 0.03; // tower foot, on top of the rocks
+		const th = H * 0.42, bw = th * 0.12, tw = th * 0.075; // tower height, half-widths at foot and top
+		const top = base - th;
+
+		// Rocks under the lighthouse, and a few in the water.
+		shape([[lx - th * 0.55, H], [lx - th * 0.42, hy + H * 0.05], [lx - th * 0.25, base + H * 0.005], [lx - th * 0.05, base - H * 0.012],
+			[lx + th * 0.2, base], [lx + th * 0.34, hy + H * 0.03], [lx + th * 0.5, hy + H * 0.1], [lx + th * 0.62, H]], 0.42);
+		shape([[lx - th * 0.3, hy + H * 0.12], [lx - th * 0.18, hy + H * 0.06], [lx - th * 0.02, hy + H * 0.1], [lx + th * 0.08, H], [lx - th * 0.36, H]], 0.3);
+		for (const [cx, r] of [[W * 0.12, 0.05], [W * 0.3, 0.03], [W * 0.95, 0.04]])
+			shape([[cx - th * r * 2, hy + H * 0.06], [cx - th * r, hy + H * 0.02], [cx + th * r * 0.6, hy + H * 0.025], [cx + th * r * 2, hy + H * 0.07]], 0.3);
+
+		// Tower: a tapering body with three dark bands, then the gallery, lantern room and roof.
+		const at = (y: number) => bw + (tw - bw) * ((base - y) / th); // half-width at height y
+		shape([[lx - bw, base], [lx - tw, top], [lx + tw, top], [lx + bw, base]], 0.85);
+		for (const f of [0.18, 0.46, 0.74]) {
+			const y1 = base - th * f, y2 = y1 - th * 0.12;
+			shape([[lx - at(y1), y1], [lx - at(y2), y2], [lx + at(y2), y2], [lx + at(y1), y1]], 0.38);
+		}
+		// Windows up the tower (between the bands) and a door at the foot.
+		for (const f of [0.33, 0.6, 0.86]) {
+			const y = base - th * f;
+			shape([[lx - tw * 0.35, y], [lx - tw * 0.35, y - th * 0.045], [lx + tw * 0.35, y - th * 0.045], [lx + tw * 0.35, y]], 0.12);
+		}
+		shape([[lx - bw * 0.3, base], [lx - bw * 0.3, base - th * 0.09], [lx + bw * 0.3, base - th * 0.09], [lx + bw * 0.3, base]], 0.12);
+		// Gallery: a walkway with a railing (posts and a top rail).
+		shape([[lx - tw * 1.8, top], [lx - tw * 1.8, top - th * 0.018], [lx + tw * 1.8, top - th * 0.018], [lx + tw * 1.8, top]], 0.75);
+		for (let k = -4; k <= 4; k++) {
+			const x = lx + (k / 4) * tw * 1.7;
+			shape([[x - 0.25, top - th * 0.018], [x - 0.25, top - th * 0.06], [x + 0.25, top - th * 0.06], [x + 0.25, top - th * 0.018]], 0.6);
+		}
+		shape([[lx - tw * 1.8, top - th * 0.055], [lx - tw * 1.8, top - th * 0.065], [lx + tw * 1.8, top - th * 0.065], [lx + tw * 1.8, top - th * 0.055]], 0.6);
+		const lampTop = top - th * 0.03 - th * 0.11;
+		shape([[lx - tw * 1.05, top - th * 0.03], [lx - tw * 1.05, lampTop], [lx + tw * 1.05, lampTop], [lx + tw * 1.05, top - th * 0.03]], LAMP);
+		shape([[lx - tw * 1.4, lampTop], [lx, lampTop - th * 0.09], [lx + tw * 1.4, lampTop]], 0.72);
+
+		const px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+		scene = new Float32Array(cols * rows);
+		for (let y = 0; y < rows; y++)
+			for (let x = 0; x < cols; x++) {
+				let v = 0;
+				for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) v += px[((y * s + dy) * canvas.width + x * s + dx) * 4];
+				scene[y * cols + x] = v / (255 * s * s);
+			}
+		horizon = hy / aspect;
+		// Foam: sea cells within 2 cells of a rock.
+		foam = new Float32Array(cols * rows);
+		for (let y = Math.ceil(horizon); y < rows; y++)
+			for (let x = 0; x < cols; x++) {
+				if (scene[y * cols + x] > 0) continue;
+				let near = 0;
+				for (let dy = -1; dy <= 1; dy++)
+					for (let dx = -2; dx <= 2; dx++) {
+						const yy = y + dy, xx = x + dx;
+						if (yy >= 0 && yy < rows && xx >= 0 && xx < cols && scene[yy * cols + xx] > 0) near = Math.max(near, 1 - (Math.abs(dx) + Math.abs(dy)) / 4);
+					}
+				foam[y * cols + x] = near;
+			}
+		lampX = lx;
+		lampY = (lampTop + th * 0.055) / aspect;
+		// Stars: a fixed scatter in the sky (same every time for a given size), each with its own twinkle.
+		stars = [];
+		let seed = 7;
+		const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+		for (let i = 0; i < (cols * horizon) / 60; i++) stars.push([Math.floor(rand() * cols), Math.floor(rand() * horizon * 0.85), rand() * 6.3]);
+		draw(performance.now());
+	}
+
+	// One frame. The beam turns around the lamp: seen from the side it reaches right, fades, then reaches left.
+	function draw(now: number) {
+		const t = still.matches ? 0 : now / 1000;
+		const turn = Math.cos(t * 0.8), side = Math.sign(turn) || 1, power = Math.abs(turn);
+		const field = new Float32Array(cols * rows);
+		if (dark) {
+			for (const [x, y, p] of stars) field[y * cols + x] = 0.3 + 0.3 * Math.sin(t * 1.7 + p);
+			// A shooting star every 9 s: a bright head with a fading tail, across the upper sky, down to the left.
+			const k = Math.floor(t / 9), p = (t % 9) / 1.1;
+			if (p < 1 && !still.matches) {
+				const x0 = cols * (0.35 + ((k * 0.37) % 0.5)), y0 = horizon * 0.08;
+				for (let j = 0; j < 9; j++) {
+					const q = p - j * 0.025;
+					if (q < 0) break;
+					const x = Math.round(x0 - q * cols * 0.25), y = Math.round(y0 + (q * cols * 0.25) / (aspect * 2.2));
+					if (x >= 0 && y >= 0 && y < horizon) field[y * cols + x] = Math.max(field[y * cols + x], 0.95 - j * 0.1);
+				}
+			}
+		}
+		const glint = lampX + side * cols * 0.2; // where the beam's reflection lies on the water
+
+		let out = "";
+		for (let y = 0; y < rows; y++) {
+			for (let x = 0; x < cols; x++) {
+				const i = y * cols + x;
+				let v = scene[i];
+				if (v >= 0.98) v = 0.5 + 0.5 * power; // lamp
+				else if (v === 0 && y > horizon) {
+					// Sea: rolling waves, calmer far out, plus the beam's reflection when it faces that way.
+					const depth = (y - horizon) / Math.max(1, rows - horizon);
+					const wave = 0.5 + 0.5 * Math.sin(x * 0.32 - t * 1.5 + y * 0.9 + Math.sin(x * 0.045 + t * 0.35) * 2.2);
+					v = (0.05 + 0.2 * wave) * (0.55 + 0.45 * depth);
+					v += 0.35 * power * wave * Math.max(0, 1 - Math.abs(x - glint) / (cols * 0.14)) * (1 - depth * 0.5);
+					v += foam[i] * (0.35 + 0.4 * wave); // breaking waves on the rocks
+					if (y === Math.ceil(horizon)) v += 0.18; // the horizon line
+				} else if (v === 0) v = field[i]; // sky
+				// Beam: a cone from the lamp, widening with distance, over the sky and sea but behind the tower.
+				const along = (x - lampX) * side;
+				if (along > 1 && scene[i] < 0.5) {
+					const across = Math.abs(y - lampY) * aspect;
+					const cone = Math.max(0, 1 - across / (0.6 + along * 0.11));
+					v = Math.max(v, cone * power * Math.max(0, 1 - along / (cols * 0.8)) * 0.95);
+				}
+				const q = Math.min(Math.max(v, 0), 1) ** 0.8 * levels; // a little brighter in the mid tones
+				const b = Math.floor(q);
+				out += ramp[Math.min(levels, b + (q - b > bayer[(y % 4) * 4 + (x % 4)] ? 1 : 0))];
+			}
+			out += "\n";
+		}
+		pre.textContent = out;
+	}
+
+	// Animate only while it's on screen and the tab is visible, at about 24 frames a second.
+	let visible = false, frame = 0, last = 0;
+	function loop(now: number) {
+		frame = 0;
+		if (!visible || document.hidden || still.matches) return;
+		if (now - last > 1000 / 24) {
+			last = now;
+			draw(now);
+		}
+		frame = requestAnimationFrame(loop);
+	}
+	const start = () => { if (!frame) frame = requestAnimationFrame(loop); };
+	new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }).observe(pre);
+	document.addEventListener("visibilitychange", start);
+	still.addEventListener("change", () => (still.matches ? draw(0) : start()));
+	new ResizeObserver(layout).observe(pre);
+	// Theme switched (toggle or system): stars on or off at once.
+	const retheme = () => { dark = isDark(); draw(performance.now()); };
+	systemDark.addEventListener("change", retheme);
+	new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+</script>

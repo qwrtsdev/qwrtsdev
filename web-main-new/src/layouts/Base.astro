@@ -3,6 +3,7 @@ import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
 import "../styles/global.css";
 import Footer from "../components/Footer.astro";
+import FooterScene from "../components/FooterScene.astro";
 import Rails from "../components/Rails.astro";
 import Topbar from "../components/Topbar.astro";
 
@@ -108,6 +109,8 @@ const ogImage = image && new URL(image, Astro.site);
 			<div aria-hidden="true" class="dash-x"></div>
 			<Footer />
 		</div>
+		{/* Below the screen-high page: only seen by scrolling past the footer. */}
+		<FooterScene />
 		<script is:inline>
 			// Runs once (the router doesn't re-run it): the parts kept across page changes are wired up here.
 			{

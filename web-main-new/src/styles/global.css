@@ -105,6 +105,13 @@
 .zoom[open]::backdrop { opacity: 1; }
 @starting-style { .zoom[open]::backdrop { opacity: 0; } }
 
+/* Footer scene (FooterScene.astro): fades out at the sides and the bottom, so it ends softly instead of being
+   cut off by the screen edge and the end of the page. */
+.scene-fade {
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent), linear-gradient(to bottom, black 55%, transparent);
+  mask-composite: intersect;
+}
+
 /* Loading placeholder for images and embeds; removed by their onload. */
 @utility skeleton {
   /* Page colour underneath: the border token is translucent, so without it whatever sits behind (the /music vinyl) shows through. */
