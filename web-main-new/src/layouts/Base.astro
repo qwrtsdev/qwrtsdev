@@ -48,19 +48,20 @@ const ogImage = image && new URL(image, Astro.site);
 			media="(prefers-color-scheme: dark)"
 		/>
 		<script is:inline>
-			// Before first paint: the saved theme (no flash). The router replaces <html>'s attributes on every page
-			// change, so set it again after each swap, and mark the page as arrived by navigation (skips .rise).
-			const applyTheme = () => {
+			// Before first paint: the saved theme (no flash). On a page change the router copies the new page's <html>
+			// attributes over this one's, so put the theme on the new page before the swap: it's never missing, not even for
+			// a frame (setting it after the swap flickered). Also mark the page as arrived by navigation (skips .rise).
+			const applyTheme = (doc) => {
 				const theme = localStorage.getItem("theme");
 				if (!theme) return;
-				document.documentElement.dataset.theme = theme;
-				for (const m of document.querySelectorAll('meta[name="theme-color"]'))
+				doc.documentElement.dataset.theme = theme;
+				for (const m of doc.querySelectorAll('meta[name="theme-color"]'))
 					m.content = theme === "dark" ? "#121212" : "#fafafa";
 			};
-			applyTheme();
-			document.addEventListener("astro:after-swap", () => {
-				applyTheme();
-				document.documentElement.dataset.nav = "";
+			applyTheme(document);
+			document.addEventListener("astro:before-swap", (e) => {
+				applyTheme(e.newDocument);
+				e.newDocument.documentElement.dataset.nav = "";
 			});
 		</script>
 		<!-- Page changes swap only the content: top bar, rails and footer stay (transition:persist). -->
@@ -144,12 +145,18 @@ const ogImage = image && new URL(image, Astro.site);
 
 				document.addEventListener("astro:before-preparation", () => {
 					holdHover(); // from the click on, so the look never drops
-					// Clicked a link in the phone menu: close it while the next page loads.
-					const menu = document.getElementById("site-menu");
-					if (menu?.matches(":popover-open")) menu.hidePopover();
 				});
 
 				document.addEventListener("astro:after-swap", () => {
+					// Left through a phone menu link: close the menu at once, no close animation. The view transition already
+					// holds the open menu and slides it away (global.css), so an animated close would show twice.
+					const menu = document.getElementById("site-menu");
+					if (menu?.matches(":popover-open")) {
+						menu.style.transition = "none";
+						menu.hidePopover();
+						requestAnimationFrame(() => menu.style.removeProperty("transition"));
+					}
+
 					watch(); // rails move to the new page's spot; their view transition glides them there (global.css)
 
 					// The kept nav still marks the old page: move the mark (same rule as isCurrent in consts.ts).

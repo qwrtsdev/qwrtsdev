@@ -12,10 +12,10 @@ const categories = [...new Set(posts.map((p) => p.data.category))].sort();
 ---
 
 <Base title="qwrts@blogs" description="บันทึก บทความ และเรื่องราวจาก qwrtsdev: dev, tutorials, project logs, journal.">
-	<main class="card panel flex flex-col gap-4 px-6 py-6">
+	<main class="card panel flex flex-col gap-8 px-6 py-8">
 		<header class="px-1">
-			<h1 class="text-title font-semibold tracking-tight text-balance text-ink">บล็อก</h1>
-			<p class="mt-4 text-sm text-pretty">Dev notes, tutorials, project logs and journal.</p>
+			<h1 class="caret text-title font-mono font-semibold tracking-tight text-balance text-ink">//blogs</h1>
+			<p class="mt-4 text-[0.9375rem] text-pretty">รวมไดอารี่ เนื้อหาบทสอนต่างๆ และเรื่องเล่าในชีวิตของผมเอามาเล่าให้คุณได้อ่านที่นี่</p>
 		</header>
 		<CategoryNav categories={categories} />
 		<hr class="rule" />

@@ -15,10 +15,6 @@ const { post, newer, older } = Astro.props;
 const { title, description, published, updated, category, tags, lang, cover, ogImage } = post.data;
 const { Content } = await render(post);
 const url = new URL(Astro.url.pathname, Astro.site);
-// Reading time. Intl.Segmenter splits Thai words too (Thai has no spaces).
-const words = [...new Intl.Segmenter(lang, { granularity: "word" }).segment(post.rendered?.html.replace(/<[^>]+>/g, " ") ?? "")].filter((w) => w.isWordLike).length;
-const minutes = Math.max(1, Math.round(words / 230));
-const readingTime = lang === "th" ? `อ่าน ${minutes} นาที` : `${minutes} min read`;
 
 const jsonLd = {
 	"@context": "https://schema.org",
@@ -47,17 +43,17 @@ const jsonLd = {
 	<main class="card panel px-6 py-6">
 		<article class="flex flex-col gap-4">
 			<header class="px-1">
-				<a href="/blogs/" class="hit select-none text-xs transition-colors hover:text-ink">← กลับ</a>
-				<p class="mt-5 flex w-fit flex-wrap items-baseline gap-x-2.5 gap-y-1 text-sm tabular-nums" style={`view-transition-name: meta-${post.id}`}>
-					<time datetime={published.toISOString()}>{formatDate(published)}</time>
-					<span aria-hidden="true">·</span>
-					<span>{readingTime}</span>
-					<span aria-hidden="true">·</span>
-					<span class="flex flex-wrap gap-x-2">
-						<a href={categoryHref(category)} class="hit transition-colors hover:text-ink">#{category}</a>
-						{tags.map((tag) => <a href={`/blogs/tags/${tag}/`} class="hit transition-colors hover:text-ink">#{tag}</a>)}
-					</span>
-				</p>
+				<a href="/blogs/" class="hit select-none text-xs transition-colors hover:text-ink"><span aria-hidden="true" class="font-mono">&lt;&lt;&lt;</span> กลับ</a>
+				{/* Date · tags on one line when they fit; otherwise the tags wrap below, with no dot left behind (.meta-sep, global.css). */}
+				<div class="mt-5 w-fit max-w-full overflow-hidden text-sm tabular-nums" style={`view-transition-name: meta-${post.id}`}>
+					<p class="meta-sep flex flex-wrap items-baseline gap-y-1">
+						<time datetime={published.toISOString()}>{formatDate(published)}</time>
+						<span>
+							<a href={categoryHref(category)} class="hit transition-colors hover:text-ink">#{category}</a>
+							{tags.map((tag) => <> <a href={`/blogs/tags/${tag}/`} class="hit transition-colors hover:text-ink">#{tag}</a></>)}
+						</span>
+					</p>
+				</div>
 				<h1
 					style={`view-transition-name: title-${post.id}`}
 					class="mt-3 w-fit text-title font-semibold tracking-tight text-balance text-ink"
@@ -90,21 +86,21 @@ const jsonLd = {
 			</div>
 			{/* Peak-end: finish on where to go next. An empty side gets a link to all posts. */}
 			<hr class="rule mt-12" />
-			<nav aria-label="More posts" class="select-none grid gap-6 px-1 sm:grid-cols-2">
+			<nav aria-label="More posts" class="select-none grid grid-cols-2 gap-6 px-1">
 				{
 					[older, newer].map((p, i) =>
 						p ? (
-							<a href={`/blogs/${p.id}/`} lang={p.data.lang} class:list={["group press block", i === 1 && "sm:text-right"]}>
+							<a href={`/blogs/${p.id}/`} lang={p.data.lang} class:list={["group press block min-w-0", i === 1 && "text-right"]}>
 								{/* Terminal-style arrows; screen readers hear the words instead. */}
 								<span aria-hidden="true" class="font-mono text-xs">{i === 0 ? "<<<<<<" : ">>>>>>"}</span>
 								<span class="sr-only">{i === 0 ? "บทความก่อนหน้า" : "บทความถัดไป"}</span>
-								<span class="mt-1 line-clamp-2 block font-medium text-balance text-ink decoration-rule underline-offset-[0.22em] group-hover:underline">{p.data.title}</span>
+								<span class="mt-1 block truncate font-medium text-ink decoration-rule underline-offset-[0.22em] group-hover:underline">{p.data.title}</span>
 							</a>
 						) : (
 							(i === 0 || older) && (
-								<a href="/blogs/" class:list={["group press block", i === 1 && "sm:text-right"]}>
+								<a href="/blogs/" class:list={["group press block min-w-0", i === 1 && "text-right"]}>
 									<span aria-hidden="true" class="font-mono text-xs">{i === 0 ? "<<<<<<" : ">>>>>>"}</span>
-									<span class="mt-1 block font-medium text-ink decoration-rule underline-offset-[0.22em] group-hover:underline">ดูบทความทั้งหมด</span>
+									<span class="mt-1 block truncate font-medium text-ink decoration-rule underline-offset-[0.22em] group-hover:underline">ดูบทความทั้งหมด</span>
 								</a>
 							)
 						),

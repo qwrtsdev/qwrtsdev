@@ -1,5 +1,6 @@
 ---
-// Category filter above post lists: "ทั้งหมด" plus one link per category.
+// Category filter above post lists: "ทั้งหมด" plus one link per category. Sits closer to the header
+// above it (half the page gap) since it belongs to it.
 import { categoryHref } from "../consts";
 
 interface Props {
@@ -17,7 +18,7 @@ const items = [
 
 {
 	categories.length > 0 && (
-		<nav aria-label="Categories" class="select-none flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs">
+		<nav aria-label="Categories" class="-mt-4 select-none flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs">
 			{items.map((item) => (
 				<a
 					href={item.href}

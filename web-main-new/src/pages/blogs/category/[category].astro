@@ -18,9 +18,9 @@ const { category, categories, posts } = Astro.props;
 ---
 
 <Base title={`qwrts@blogs/category/${categorySlug(category)}`} description={`${category} posts.`}>
-	<main class="card panel flex flex-col gap-4 px-6 py-6">
+	<main class="card panel flex flex-col gap-8 px-6 py-8">
 		<header class="px-1">
-			<a href="/blogs/" class="hit select-none text-xs transition-colors hover:text-ink">← กลับ</a>
+			<a href="/blogs/" class="hit select-none text-xs transition-colors hover:text-ink"><span aria-hidden="true" class="font-mono">&lt;&lt;&lt;</span> กลับ</a>
 			<h1 class="mt-3 text-title font-semibold tracking-tight text-balance text-ink">#{category}</h1>
 		</header>
 		<CategoryNav categories={categories} current={category} />

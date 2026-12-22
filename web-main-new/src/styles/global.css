@@ -49,6 +49,9 @@
    on screen. The old page leaves 20% faster than the new one arrives, and the two overlap. */
 ::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: var(--ease-in-out); }
 ::view-transition-old(*) { animation-duration: 256ms; }
+/* Behind the crossfade: the page colour. Midway both pages are partly see-through, and with nothing behind them
+   the whole page turned grey and the top bar's box showed as a dark band. */
+::view-transition { background-color: var(--color-page); }
 /* The white panel resizes; its content is not stretched, only clipped and faded. */
 .panel { view-transition-name: panel; }
 ::view-transition-group(panel) { overflow: clip; border-radius: var(--radius-card); }
@@ -59,6 +62,48 @@
 @keyframes rise { from { opacity: 0; translate: 0 8px; } }
 .rise { animation: rise 400ms var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 12) * 30ms); }
 :root[data-nav] .rise { animation: none; }
+
+/* Terminal caret after a page heading (//music, //blogs): a thin line that blinks like a focused text field.
+   Hidden with reduced motion. */
+.caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.07em;
+  height: 0.95em;
+  margin-left: 0.1em;
+  vertical-align: -0.08em;
+  background: currentColor;
+  animation: caret 1.06s steps(1) infinite;
+}
+@keyframes caret { 50% { opacity: 0; } }
+
+/* "a · b · c" that wraps cleanly: every item gets a dot before it, and the row is shifted left by one dot and
+   clipped by its parent (overflow: hidden), so a line never starts with a dot. Screen readers skip the dots. */
+.meta-sep { margin-left: -1.25em; }
+.meta-sep > *::before { content: "·" / ""; display: inline-block; width: 1.25em; text-align: center; text-indent: 0; }
+/* An item long enough to wrap starts on its own line: the hanging indent puts its later lines back at the edge. */
+.meta-sep > * { padding-left: 1.25em; text-indent: -1.25em; }
+
+/* /gallery enlarged photo: a focus view, not full screen (at most 56rem wide, 75% of the screen tall), centred
+   over a page-coloured veil. Fades and grows in, fades out.
+   The layout lives on .zoom itself, not only on [open]: while closing, the dialog stays drawn for the fade, and
+   without it the photo dropped to plain block layout and jumped mid-fade. */
+.zoom {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 1.5rem;
+  border: 0; background: transparent; cursor: zoom-out;
+  grid-template: 100% / 100%; place-items: center; overflow: hidden;
+  opacity: 0; scale: 0.96;
+  transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out), display 200ms allow-discrete, overlay 200ms allow-discrete;
+}
+.zoom[open] { display: grid; opacity: 1; scale: 1; }
+@starting-style { .zoom[open] { opacity: 0; scale: 0.96; } }
+.zoom img { max-width: min(100%, 56rem); max-height: min(100%, 75dvh); object-fit: contain; border-radius: var(--radius-media); }
+.zoom::backdrop {
+  background: color-mix(in oklch, var(--color-page) 90%, transparent);
+  opacity: 0; transition: opacity 200ms var(--ease-out), display 200ms allow-discrete, overlay 200ms allow-discrete;
+}
+.zoom[open]::backdrop { opacity: 1; }
+@starting-style { .zoom[open]::backdrop { opacity: 0; } }
 
 /* Loading placeholder for images and embeds; removed by their onload. */
 @utility skeleton {
@@ -147,6 +192,11 @@
 }
 #site-menu:popover-open { mask-position: 0 0; transition-duration: 450ms; transition-timing-function: var(--ease-out); }
 @starting-style { #site-menu:popover-open { mask-position: 0 100%; } }
+/* Leaving through a menu link: the menu is captured fully open, closed at once on the new page (Base.astro), and its
+   snapshot slides up while the page changes, so it never shows half-closed. */
+#site-menu { view-transition-name: site-menu; }
+::view-transition-old(site-menu) { animation: menu-leave 280ms var(--ease-in-out) both; }
+@keyframes menu-leave { to { translate: 0 -100%; } }
 /* Each row drops in on its own, top to bottom (header row first), riding just behind the sweeping edge. */
 #site-menu .drop { opacity: 0; translate: 0 -14px; transition: opacity 150ms var(--ease-out), translate 150ms var(--ease-out); }
 #site-menu:popover-open .drop {
@@ -167,6 +217,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*), .skeleton, .rise, .vinyl-disc { animation: none !important; }
+  .caret::after { display: none; } /* no blinking caret at all */
   /* No delay either: staggered items (phone menu rows) would otherwise still pop in one by one. */
   *, ::before, ::after { transition-duration: 0s !important; transition-delay: 0s !important; }
 }
