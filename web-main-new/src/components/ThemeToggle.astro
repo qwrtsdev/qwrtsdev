@@ -32,11 +32,17 @@ const { class: className } = Astro.props;
 	for (const button of buttons) button.addEventListener("click", () => {
 		const next = isDark() ? "light" : "dark";
 		const apply = () => {
+			// Also the inline color-scheme and its meta that Base.astro's head script sets before the first paint.
+			const meta = document.querySelector('meta[name="color-scheme"]');
 			if (next === (system.matches ? "dark" : "light")) {
 				delete root.dataset.theme;
+				root.style.removeProperty("color-scheme");
+				meta?.setAttribute("content", "light dark");
 				localStorage.removeItem("theme");
 			} else {
 				root.dataset.theme = next;
+				root.style.colorScheme = next;
+				meta?.setAttribute("content", next);
 				localStorage.setItem("theme", next);
 			}
 			sync();

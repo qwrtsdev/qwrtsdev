@@ -51,10 +51,14 @@ const ogImage = image && new URL(image, Astro.site);
 			// Before first paint: the saved theme (no flash). On a page change the router copies the new page's <html>
 			// attributes over this one's, so put the theme on the new page before the swap: it's never missing, not even for
 			// a frame (setting it after the swap flickered). Also mark the page as arrived by navigation (skips .rise).
+			// color-scheme is also set inline (and in the color-scheme meta): the browser uses it at once, before the stylesheet
+			// arrives, so a fresh load never shows the system theme's blank screen first (white when you picked dark).
 			const applyTheme = (doc) => {
 				const theme = localStorage.getItem("theme");
 				if (!theme) return;
 				doc.documentElement.dataset.theme = theme;
+				doc.documentElement.style.colorScheme = theme;
+				doc.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme);
 				for (const m of doc.querySelectorAll('meta[name="theme-color"]'))
 					m.content = theme === "dark" ? "#121212" : "#fafafa";
 			};
