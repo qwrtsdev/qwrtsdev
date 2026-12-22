@@ -19,6 +19,8 @@ pnpm-debug.log*
 
 # Notion files downloaded at build time
 public/notion/
+# /music covers, saved by src/loaders/spotify.ts at build time
+public/music/
 
 # macOS-specific files
 .DS_Store

@@ -1,8 +1,7 @@
 ---
-import { Image } from "astro:assets";
 import { getCollection } from "astro:content";
 import Base from "../layouts/Base.astro";
-import { playlistUrl } from "../loaders/spotify";
+import { coverSrcset, playlistUrl } from "../loaders/spotify";
 
 // Fetched once per build by the tracks collection (loaders/spotify.ts), not on every page load.
 const tracks = (await getCollection("tracks")).map((t) => t.data).sort((a, b) => a.order - b.order);
@@ -36,7 +35,7 @@ const appleSearch = (t: Track) => `https://music.apple.com/search?term=${encodeU
 								<div aria-hidden="true" class="vinyl">
 									<div class="vinyl-disc">
 										{/* Same srcset as the cover below, so the browser reuses the cover's file: no extra download. */}
-										<Image src={t.cover} width={640} height={640} widths={[240, 360, 480]} sizes="(min-width: 640px) 180px, 50vw" alt="" loading="lazy" class="vinyl-label" />
+										<img src={`${t.cover}-360.webp`} srcset={coverSrcset(t.cover)} sizes="(min-width: 640px) 180px, 50vw" width="480" height="480" alt="" loading="lazy" decoding="async" class="vinyl-label" />
 									</div>
 								</div>
 							)}
@@ -48,14 +47,15 @@ const appleSearch = (t: Track) => `https://music.apple.com/search?term=${encodeU
 								class="press skeleton relative z-10 block overflow-hidden rounded-media border border-border transition-[box-shadow,scale] duration-200 ease-out hover:shadow-lift"
 							>
 								{t.cover ? (
-									<Image
-										src={t.cover}
-										width={640}
-										height={640}
-										widths={[240, 360, 480]}
+									<img
+										src={`${t.cover}-360.webp`}
+										srcset={coverSrcset(t.cover)}
+										width="480"
+										height="480"
 										sizes="(min-width: 640px) 180px, 50vw"
 										alt=""
 										loading={i < 4 ? "eager" : "lazy"}
+										decoding="async"
 										onload="this.style.opacity = 1; this.parentElement.classList.remove('skeleton')"
 										onerror="this.parentElement.classList.remove('skeleton')"
 										class="aspect-square w-full object-cover opacity-0 transition-[opacity,scale] duration-300 ease-out group-hover:scale-[1.03]"

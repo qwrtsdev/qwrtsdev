@@ -14,8 +14,6 @@ export default defineConfig({
   adapter: vercel(),
   // Load the next page on hover, so navigation feels instant (Doherty threshold).
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
-  // /music cover art: downloaded and resized at build time.
-  image: { remotePatterns: [{ protocol: 'https', hostname: 'i.scdn.co' }] },
   // Dark, terminal-style code blocks.
   markdown: { shikiConfig: { theme: 'github-dark' } },
   // Self-hosted at build time: no request to Google from the browser.
