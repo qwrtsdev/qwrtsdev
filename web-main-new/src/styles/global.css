@@ -84,7 +84,7 @@
 /* Toggle icon: moon in light mode, sun in dark; blur crossfade between them. */
 .theme-toggle svg { grid-area: 1 / 1; transition: opacity 200ms var(--ease-out), filter 200ms var(--ease-out), scale 200ms var(--ease-out); }
 .theme-toggle .i-sun { opacity: 0; filter: blur(3px); scale: 0.6; }
-.theme-toggle.is-hover { color: var(--color-ink); } /* hover kept through the theme reveal (Base.astro) */
+.theme-toggle.is-hover:not(#site-menu *) { color: var(--color-ink); } /* hover kept through the theme reveal (Base.astro); the phone menu has no hover colour */
 @variant dark {
   .theme-toggle .i-moon { opacity: 0; filter: blur(3px); scale: 0.6; }
   .theme-toggle .i-sun { opacity: 1; filter: none; scale: 1; }
@@ -171,8 +171,9 @@
 /* ---------- Base ---------- */
 
 @layer base {
-  /* Always reserve the scrollbar's space, so pages that scroll and pages that don't have the same width. */
-  html { scrollbar-gutter: stable; }
+  /* No page scrollbar: it takes no space, so pages that scroll and pages that don't have the same width. */
+  html { scrollbar-width: none; }
+  html::-webkit-scrollbar { display: none; }
   body {
     @apply bg-page font-sans text-sm text-muted antialiased;
     font-kerning: normal;
@@ -215,6 +216,59 @@
 }
 
 /* Blog post body rendered from Notion. Override anything here: these are plain CSS rules. */
+/* Top bar background: page colour fading out on an eased curve (no visible line where the fade starts). A backdrop blur
+   would read more natural, but the bar's view-transition-name (which stops it blinking between pages) makes it a backdrop
+   root, so the blur would see nothing behind it. */
+.topbar-fade {
+  --p: var(--color-page);
+  background: linear-gradient(to bottom,
+    var(--p) 28%,
+    color-mix(in oklch, var(--p) 96%, transparent) 36%,
+    color-mix(in oklch, var(--p) 88%, transparent) 44%,
+    color-mix(in oklch, var(--p) 76%, transparent) 52%,
+    color-mix(in oklch, var(--p) 61%, transparent) 60%,
+    color-mix(in oklch, var(--p) 45%, transparent) 68%,
+    color-mix(in oklch, var(--p) 29%, transparent) 76%,
+    color-mix(in oklch, var(--p) 15%, transparent) 84%,
+    color-mix(in oklch, var(--p) 5%, transparent) 92%,
+    transparent);
+}
+
+/* Page frame drawn with gradients instead of dashed borders, so the dash rhythm is ours. Each side line and the cross where it
+   meets the footer line are one pseudo-element, so they round to the same pixel. Every line stops 4px short of a cross. */
+.frame { border-inline: 2px solid transparent; }
+.frame::before, .frame::after {
+  content: ""; position: absolute; top: 0; bottom: -8px; width: 22px; pointer-events: none;
+  --c: color-mix(in oklch, var(--color-muted) 55%, var(--color-page));
+  background:
+    linear-gradient(var(--c) 0 0) center bottom 6px / 14px 2px no-repeat,
+    linear-gradient(var(--c) 0 0) center bottom / 2px 14px no-repeat,
+    repeating-linear-gradient(to top, var(--color-rule) 0 6px, transparent 6px 12px) center top / 2px calc(100% - 18px) no-repeat;
+}
+.frame::before { left: -12px; }
+.frame::after { right: -12px; }
+/* Footer line, in three runs that each end on a whole dash (each tile is gap-dash-gap, and `round` stretches it to fit): between the crosses (this
+   element, as wide as the frame) and from each cross out to the screen edge (pseudo-elements, clipped by the page wrapper). */
+.dash-x {
+  position: relative; width: 100%; max-width: var(--container-page); height: 2px; padding-inline: 9px;
+  background: linear-gradient(to right, transparent 3px, var(--color-rule) 3px 9px, transparent 9px) 0 0 / 12px 2px round no-repeat content-box;
+}
+.dash-x::before, .dash-x::after {
+  content: ""; position: absolute; top: 0; width: 50vw; height: 2px;
+  background: linear-gradient(to right, transparent 3px, var(--color-rule) 3px 9px, transparent 9px) 0 0 / 12px 2px round no-repeat;
+}
+.dash-x::before { right: calc(100% + 7px); }
+.dash-x::after { left: calc(100% + 7px); }
+/* Phones: no side lines or crosses, one footer line across the screen. With no side lines the frame's side padding is
+   dead space, so drop it and slim the panel's: panel content and footer share one left edge (~34px). */
+@media (width < 40rem) {
+  .frame::before, .frame::after, .dash-x::before, .dash-x::after { display: none; }
+  .dash-x { width: 100vw; max-width: none; padding-inline: 0; }
+  .frame { padding-inline: 0; padding-bottom: 1.5rem; } /* 24px above the footer line, matching the footer's 24px below it */
+  .frame > header { margin-inline: 0; padding-inline: 0; } /* bar text lines up with the panel's edges */
+  .panel { padding-inline: 1rem; }
+}
+
 @layer components {
   .prose { @apply text-base leading-[1.75] text-ink break-words; hyphens: auto; }
   .prose :where(p, li, figcaption) { text-wrap: pretty; }
