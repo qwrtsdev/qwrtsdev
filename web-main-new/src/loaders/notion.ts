@@ -2,8 +2,8 @@
 // Read-only: only GET page markdown and POST data source query (a read).
 import type { Loader } from "astro/loaders";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -13,11 +13,10 @@ const API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2026-03-11";
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // Slugs that would collide with routes under /blogs/.
-const RESERVED = new Set(["tags", "rss"]);
+const RESERVED = new Set(["tags", "category", "rss"]);
 // Never list "Notes" here: it is private.
 const PROPS = ["Title", "Status", "Published", "Slug", "Description", "Category", "Tags", "Lang", "Featured", "Updated", "OG Image"];
 export const NOTION_HOSTED = /amazonaws\.com|X-Amz|notion-static\.com|notionusercontent\.com|file\.notion\.so/i;
-export const DEFAULT_OG = "/og-default.png";
 
 /** Covers are also saved as small WebP copies, so cards and the hero load only the size they need. */
 const COVER_WIDTHS = [640, 1200];
@@ -53,6 +52,24 @@ async function notion(token: string, path: string, init: RequestInit = {}): Prom
 	}
 }
 
+// Link previews: the post's image cropped to 1200x630, with the site logo in the top-right corner.
+// Only the shared preview carries the logo; the image on the page is untouched.
+const OG = { width: 1200, height: 630, logoWidth: 140, margin: 40, shadow: 24 };
+
+/** The site logo (the PNG inside public/favicon.ico), trimmed to the mark itself so the margins are real, with no
+ *  background, only a soft shadow so the white logo still reads on light images. The shadow overhangs the logo by OG.shadow. */
+async function ogBadge(publicDir: URL): Promise<Buffer> {
+	const ico = await readFile(new URL("./favicon.ico", publicDir));
+	// ICO header (6 bytes), then the first image entry: its byte size at 14, its offset at 18.
+	const png = ico.subarray(ico.readUInt32LE(18), ico.readUInt32LE(18) + ico.readUInt32LE(14));
+	const trimmed = await sharp(png).trim().toBuffer();
+	const logo = await sharp(trimmed).resize({ width: OG.logoWidth }).png().toBuffer();
+	const pad = { top: OG.shadow, bottom: OG.shadow, left: OG.shadow, right: OG.shadow, background: { r: 0, g: 0, b: 0, alpha: 0 } };
+	// Shadow: the logo turned black at 45% opacity, blurred with room to fade out, nudged down a little.
+	const shadow = await sharp(logo).extend(pad).negate({ alpha: false }).ensureAlpha().linear([1, 1, 1, 0.45], [0, 0, 0, 0]).blur(10).png().toBuffer();
+	return sharp(shadow).composite([{ input: logo, top: OG.shadow - 4, left: OG.shadow }]).png().toBuffer();
+}
+
 // ---------- loader ----------
 
 export function notionLoader(): Loader {
@@ -65,6 +82,9 @@ export function notionLoader(): Loader {
 			if (!token || !ds) throw new Error("NOTION_TOKEN or NOTION_DATA_SOURCE_ID is missing. Set both in .env (local) or in the host's environment variables.");
 			// Draft preview only in `astro dev`; production builds ignore the flag.
 			const drafts = import.meta.env.DEV && env.NOTION_INCLUDE_DRAFTS === "true";
+			const badge = await ogBadge(config.publicDir);
+			// In file names and the cache key: a new favicon makes new preview images (old ones are cleaned up below).
+			const badgeId = createHash("sha1").update(badge).digest("hex").slice(0, 8);
 			const today = bangkokToday();
 
 			const pathOf = (rel: string) => new URL(`.${rel}`, config.publicDir);
@@ -139,7 +159,7 @@ export function notionLoader(): Loader {
 			const entries = [];
 			for (const { page, slug, title, raw } of posts) {
 				const updated: string = page.last_edited_time;
-				const digest = `${updated}:${FORMAT_VERSION}:${page.id}`;
+				const digest = `${updated}:${FORMAT_VERSION}:${page.id}:${badgeId}`;
 				const prev = store.get(slug);
 				if (prev?.digest === digest && (prev.data.assets as string[]).every((a) => existsSync(pathOf(a)))) {
 					entries.push(prev);
@@ -174,8 +194,25 @@ export function notionLoader(): Loader {
 							.webp({ quality: 78 })
 							.toFile(fileURLToPath(pathOf(out)));
 				const ogProp = page.properties["OG Image"]?.url;
-				const ogImage = (ogProp && (await download(ogProp, page.id))) || cover || firstImage || DEFAULT_OG;
-				const assets = [...files.values(), cover, ...coverSizes, ogImage].filter((a): a is string => !!a && a.startsWith("/notion/"));
+				// Link-preview image: OG Image property, else the cover, else the first image; none = no og:image.
+				const ogSource = (ogProp && (await download(ogProp, page.id))) || cover || firstImage || null;
+				let ogImage = ogSource;
+				if (ogSource?.startsWith("/notion/")) {
+					const out = `${ogSource.replace(/\.\w+$/, "")}-og-${badgeId}.jpg`;
+					try {
+						if (!existsSync(pathOf(out)))
+							await sharp(fileURLToPath(pathOf(ogSource)))
+								.resize(OG.width, OG.height, { fit: "cover" })
+								// Logo's own top-right corner sits OG.margin from the image's; its shadow overhangs by OG.shadow.
+								.composite([{ input: badge, top: OG.margin - OG.shadow + 4, left: OG.width - OG.margin - OG.logoWidth - OG.shadow }])
+								.jpeg({ quality: 82 })
+								.toFile(fileURLToPath(pathOf(out)));
+						ogImage = out;
+					} catch (e) {
+						logger.warn(`"${title}": link-preview image without logo (${e})`);
+					}
+				}
+				const assets = [...files.values(), cover, ...coverSizes, ogSource, ogImage].filter((a): a is string => !!a && a.startsWith("/notion/"));
 
 				const data = await parseData({
 					id: slug,
@@ -203,6 +240,16 @@ export function notionLoader(): Loader {
 			store.clear();
 			for (const e of entries) store.set(e);
 			logger.info(`${entries.length} ${drafts ? "post(s) incl. drafts" : "live post(s)"} from Notion`);
+
+			// 7. Delete downloaded files no post uses any more: removed or unpublished posts, replaced images.
+			const keep = new Set(entries.flatMap((e) => e.data.assets as string[]));
+			let removed = 0;
+			for (const dir of existsSync(pathOf("/notion/")) ? readdirSync(pathOf("/notion/")) : []) {
+				for (const file of readdirSync(pathOf(`/notion/${dir}/`)))
+					if (!keep.has(`/notion/${dir}/${file}`)) (rmSync(pathOf(`/notion/${dir}/${file}`)), removed++);
+				if (!readdirSync(pathOf(`/notion/${dir}/`)).length) rmSync(pathOf(`/notion/${dir}/`), { recursive: true });
+			}
+			if (removed) logger.info(`removed ${removed} unused file(s) from public/notion/`);
 		},
 	};
 }

@@ -3,7 +3,7 @@
 // ponytail: the embed's __NEXT_DATA__ is not a public API; if Spotify changes it, the page falls back to the
 // empty state with a warning. Swap to the Web API (client credentials) if that happens often.
 import type { Loader } from "astro/loaders";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -68,6 +68,12 @@ export function spotifyLoader(): Loader {
 			store.clear();
 			for (const t of tracks) store.set(t);
 			logger.info(`${tracks.length} track(s) from the Spotify embed`);
+
+			// Delete covers of songs no longer in the playlist.
+			const keep = new Set(tracks.flatMap((t) => (t.data.cover ? COVER_WIDTHS.map((w) => `${t.data.cover}-${w}.webp`) : [])));
+			const old = existsSync(pathOf("/music/")) ? readdirSync(pathOf("/music/")).filter((f) => !keep.has(`/music/${f}`)) : [];
+			for (const f of old) rmSync(pathOf(`/music/${f}`));
+			if (old.length) logger.info(`removed ${old.length} unused cover file(s) from public/music/`);
 			if (!tracks.length) logger.warn("no tracks: /music shows the empty state.");
 		},
 	};

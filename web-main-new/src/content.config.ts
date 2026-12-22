@@ -15,7 +15,7 @@ const posts = defineCollection({
 		lang: z.enum(["th", "en"]),
 		featured: z.boolean(),
 		cover: z.string().nullable(),
-		ogImage: z.string(),
+		ogImage: z.string().nullable(),
 		assets: z.array(z.string()),
 		/** Lets /api/rebuild tell which Notion pages are live. */
 		notionId: z.string(),

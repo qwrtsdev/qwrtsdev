@@ -11,7 +11,7 @@ interface Props {
 	shareTitle?: string; // link previews (og/twitter); defaults to title
 	description?: string;
 	lang?: string;
-	image?: string;
+	image?: string; // link-preview image; only blog posts have one
 	type?: "website" | "article";
 	noindex?: boolean;
 }
@@ -21,12 +21,12 @@ const {
 	shareTitle = title,
 	description,
 	lang = "en",
-	image = "/og-default.png",
+	image,
 	type = "website",
 	noindex = false,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const ogImage = new URL(image, Astro.site);
+const ogImage = image && new URL(image, Astro.site);
 ---
 
 <html lang={lang}>
@@ -87,9 +87,9 @@ const ogImage = new URL(image, Astro.site);
 			<meta property="og:description" content={description} />
 		)}
 		<meta property="og:url" content={canonical} />
-		<meta property="og:image" content={ogImage} />
+		{ogImage && <meta property="og:image" content={ogImage} />}
 		<meta property="og:site_name" content="qwrtsdev" />
-		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
 		<slot name="head" />
 	</head>
 	<body>
