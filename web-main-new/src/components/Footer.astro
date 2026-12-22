@@ -1,0 +1,70 @@
+---
+// Site footer, below the full-width dashed line that closes the frame. Kept across page changes (transition:persist).
+import { socials } from "../consts";
+
+const fullYear = new Date().getFullYear();
+---
+
+<footer
+	transition:persist="footer"
+	style="view-transition-name: footer"
+	class="w-full max-w-page flex flex-col sm:flex-row sm:justify-between gap-4 sm:gap-0 px-0 pt-10 pb-6 select-none max-sm:px-0.5 max-sm:pt-6 max-sm:pb-2"
+>
+	<div class="w-full flex flex-col text-xs gap-1">
+		<div class="flex flex-row">
+			<p class="text-ink">
+				© {fullYear} qwrtsdev. All rights reserved.
+			</p>
+			<a
+				href="https://webring.wonderful.software/#qwrts.dev"
+				target="_blank"
+				rel="noopener noreferrer"
+			>
+				<img
+					alt="วงแหวนเว็บ"
+					width="18"
+					height="18"
+					src="https://webring.wonderful.software/webring.black.svg"
+					class="ml-2 transition-transform duration-200 ease-out hover:rotate-12 hover:scale-125 dark:invert"
+				/>
+			</a>
+		</div>
+		<div class="flex flex-row gap-2 text-muted">
+			<a
+				href="https://qwrts.dev"
+				target="_blank"
+				class="hit hover:text-ink"
+			>
+				พอร์ตโฟลิโอ
+			</a>
+			|
+			<a href="/blogs/" class="hit hover:text-ink">
+				บล็อก
+			</a>
+			|
+			<a href="/music/" class="hit hover:text-ink">
+				เพลง
+			</a>
+		</div>
+	</div>
+
+	<div class="flex flex-row gap-3 items-center">
+		{socials.map((social) => (
+			<a
+				href={social.url}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="press"
+			>
+				<img
+					src={`https://api.iconify.design/${social.icon}.svg`}
+					alt={social.name}
+					width="28"
+					height="28"
+					loading="lazy"
+					class="w-[2em] h-[2em] dark:invert"
+				/>
+			</a>
+		))}
+	</div>
+</footer>

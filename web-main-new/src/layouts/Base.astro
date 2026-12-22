@@ -1,7 +1,10 @@
 ---
 import { Font } from "astro:assets";
+import { ClientRouter } from "astro:transitions";
 import "../styles/global.css";
-import ThemeToggle from "../components/ThemeToggle.astro";
+import Footer from "../components/Footer.astro";
+import Rails from "../components/Rails.astro";
+import Topbar from "../components/Topbar.astro";
 
 interface Props {
 	title: string; // browser tab, terminal style: qwrts@path
@@ -24,52 +27,6 @@ const {
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(image, Astro.site);
-const fullYear = new Date().getFullYear();
-
-const socials = [
-	{
-		name: "GitHub",
-		url: "https://github.com/qwrtsdev",
-		icon: "fa7-brands/github",
-	},
-	{
-		name: "LinkedIn",
-		url: "https://www.linkedin.com/in/qwrtsdev/",
-		icon: "fa7-brands/linkedin",
-	},
-	{
-		name: "YouTube",
-		url: "https://youtube.com/qwertyx",
-		icon: "fa7-brands/youtube",
-	},
-	{
-		name: "TikTok",
-		url: "https://tiktok.com/@sillyqwrts",
-		icon: "fa7-brands/tiktok",
-	},
-	{
-		name: "Instagram",
-		url: "https://instagram.com/qwrrrrts",
-		icon: "fa7-brands/instagram",
-	},
-];
-
-// Side rails (wide screens only). An item without href shows dimmed until it has a page.
-const path = Astro.url.pathname;
-const siteNav = [
-	{ label: "/home", href: "/", current: path === "/" },
-	{ label: "/works", href: undefined, current: false },
-	{ label: "/blogs", href: "/blogs/", current: path.startsWith("/blogs") },
-	{ label: "/music", href: "/music/", current: path.startsWith("/music") },
-];
-const currentLabel = siteNav.find((item) => item.current)?.label ?? path.replace(/\/$/, "");
-const url = (name: string) => socials.find((s) => s.name === name)?.url;
-const elsewhere = [
-	{ label: "resume", href: undefined },
-	{ label: "@linkedin", href: url("LinkedIn") },
-	{ label: "@instagram", href: url("Instagram") },
-	{ label: "@youtube", href: url("YouTube") },
-];
 ---
 
 <html lang={lang}>
@@ -90,21 +47,24 @@ const elsewhere = [
 			content="#121212"
 			media="(prefers-color-scheme: dark)"
 		/>
-		<!-- Arrived through a view transition: skip entrance animations (see .rise). -->
 		<script is:inline>
-			// Before first paint: saved theme (no flash), and skip entrance animations after a view transition (see .rise).
-			const theme = localStorage.getItem("theme");
-			if (theme) {
+			// Before first paint: the saved theme (no flash). The router replaces <html>'s attributes on every page
+			// change, so set it again after each swap, and mark the page as arrived by navigation (skips .rise).
+			const applyTheme = () => {
+				const theme = localStorage.getItem("theme");
+				if (!theme) return;
 				document.documentElement.dataset.theme = theme;
-				for (const m of document.querySelectorAll(
-					'meta[name="theme-color"]',
-				))
+				for (const m of document.querySelectorAll('meta[name="theme-color"]'))
 					m.content = theme === "dark" ? "#121212" : "#fafafa";
-			}
-			addEventListener("pagereveal", (e) => {
-				if (e.viewTransition) document.documentElement.dataset.nav = "";
+			};
+			applyTheme();
+			document.addEventListener("astro:after-swap", () => {
+				applyTheme();
+				document.documentElement.dataset.nav = "";
 			});
 		</script>
+		<!-- Page changes swap only the content: top bar, rails and footer stay (transition:persist). -->
+		<ClientRouter />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
 		<meta name="generator" content={Astro.generator} />
@@ -135,410 +95,74 @@ const elsewhere = [
 	<body>
 		<div class="safe flex min-h-dvh flex-col items-center overflow-x-clip pt-0!">
 			<div class="relative flex flex-1 w-full max-w-page flex-col gap-8 frame p-4">
-				{/* Below xl the side rails don't fit: the same links sit in a bar stuck to the top of the screen,
-				    on a page-coloured fade so content scrolling underneath dissolves into it. No hover motion. */}
-				<header
-					style="view-transition-name: topbar"
-					class="sticky top-0 z-20 -mx-4 -mt-4 -mb-10 self-stretch topbar-fade px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-8 font-mono text-sm xl:hidden"
-				>
-					{/* Phones: current page + a menu button (the open menu shows only the close button up top). The menu is a shade in the ink colour (dark on light, light on
-					    dark) that slides down over the top ~35% of the screen, with film grain; the links drop into place one by one.
-					    It's a popover: tap below it, the close button or Esc closes it. */}
-					<div class="flex items-center justify-between sm:hidden">
-						<span class="text-ink">{currentLabel}</span>
-						<button type="button" popovertarget="site-menu" class="hit inline-flex cursor-pointer items-center gap-1 text-muted">
-							menu
-							<svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<path d="m6 9 6 6 6-6" />
-							</svg>
-						</button>
-						<div
-							id="site-menu"
-							popover
-							class="inset-x-0 top-0 bottom-auto m-0 h-[40dvh] min-h-[26rem] w-full max-w-none border-0 px-4 pt-[max(1rem,env(safe-area-inset-top))] text-base text-page/70"
-						>
-							<div class="drop flex items-center justify-end text-sm" style="--i: 0">
-								<button type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="Close menu" class="hit grid size-5 cursor-pointer place-items-center">
-									<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-										<path d="m18 15-6-6-6 6" />
-									</svg>
-								</button>
-							</div>
-							<div class="mt-5 flex justify-between">
-								<nav aria-label="Site">
-									<ul class="flex flex-col gap-3">
-										{siteNav.map((item, i) => (
-											<li class="drop" style={`--i: ${i + 1}`}>
-												{item.href ? (
-													<a href={item.href} aria-current={item.current ? "page" : undefined} class:list={["block", item.current && "text-page"]}>{item.label}</a>
-												) : (
-													<span class="text-page/40">{item.label}</span>
-												)}
-											</li>
-										))}
-										<li class="drop" style="--i: 5"><ThemeToggle class="-ml-1 size-6 text-page/70" /></li>
-									</ul>
-								</nav>
-								<nav aria-label="Elsewhere">
-									<ul class="flex flex-col items-end gap-3">
-										{elsewhere.map((item, i) => (
-											<li class="drop" style={`--i: ${i + 1}`}>
-												{item.href ? (
-													<a href={item.href} target="_blank" rel="noopener" class="flex items-center gap-1.5">
-														{item.label}
-														<svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-														<path d="M15 3h6v6" />
-														<path d="M10 14 21 3" />
-														<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-													</svg>
-														<span class="sr-only">(opens in a new tab)</span>
-													</a>
-												) : (
-													<span class="text-page/40">{item.label}</span>
-												)}
-											</li>
-										))}
-									</ul>
-								</nav>
-							</div>
-						</div>
-					</div>
-					{/* Tablets: everything in one bar. */}
-					<div class="mx-auto hidden max-w-page flex-wrap justify-between gap-x-6 gap-y-1 sm:flex">
-						<nav aria-label="Site">
-							<ul class="flex gap-4">
-								{siteNav.map((item) => (
-									<li>
-										{item.href ? (
-											<a
-												href={item.href}
-												aria-current={
-													item.current
-														? "page"
-														: undefined
-												}
-												class:list={[
-													"hit",
-													item.current
-														? "text-ink"
-														: "text-muted hover:text-ink",
-												]}
-											>
-												{item.label}
-											</a>
-										) : (
-											<span
-												class="text-muted/50"
-											>
-												{item.label}
-											</span>
-										)}
-									</li>
-								))}
-								<li class="flex items-center"><ThemeToggle class="size-5 text-muted hover:text-ink" /></li>
-							</ul>
-						</nav>
-						<nav aria-label="Elsewhere">
-							<ul class="flex gap-4">
-								{elsewhere.map((item) => (
-									<li>
-										{item.href ? (
-											<a
-												href={item.href}
-												target="_blank"
-												rel="noopener"
-												class="hit inline-flex items-center gap-1 text-muted hover:text-ink"
-											>
-												{item.label}
-												<svg
-													viewBox="0 0 24 24"
-													class="size-3"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													aria-hidden="true"
-												>
-													<path d="M15 3h6v6" />
-													<path d="M10 14 21 3" />
-													<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-												</svg>
-												<span class="sr-only">
-													(opens in a new tab)
-												</span>
-											</a>
-										) : (
-											<span
-												class="text-muted/50"
-											>
-												{item.label}
-											</span>
-										)}
-									</li>
-								))}
-							</ul>
-						</nav>
-					</div>
-				</header>
-				{/* Terminal-style side rails beside the frame on xl+ screens (room for them next to the 768px frame). The lists are fixed at the viewport's vertical
-				    centre; with no left/right set they keep their horizontal spot next to the frame. */}
-				<nav
-					aria-label="Site"
-					class="absolute inset-y-0 right-full mr-8 hidden font-mono text-base xl:block"
-				>
-					<ul
-						style="view-transition-name: rail-left"
-						class="rail rail-left fixed top-1/2 flex -translate-x-full -translate-y-1/2 flex-col items-end gap-2"
-					>
-						{siteNav.map((item, i) => (
-							<li
-								class="rise"
-								style={`--i: ${i}`}
-							>
-								{item.href ? (
-									<a
-										href={item.href}
-										aria-current={
-											item.current ? "page" : undefined
-										}
-										class:list={[
-											"hit",
-											item.current
-												? "text-ink"
-												: "text-muted hover:text-ink",
-										]}
-									>
-										{item.label}
-									</a>
-								) : (
-									<span
-										class="text-muted/50"
-									>
-										{item.label}
-									</span>
-								)}
-							</li>
-						))}
-						<li class="rise" style="--i: 4"><ThemeToggle class="size-6 text-muted hover:text-ink" /></li>
-					</ul>
-				</nav>
-				<nav
-					aria-label="Elsewhere"
-					class="absolute inset-y-0 left-full ml-8 hidden font-mono text-base xl:block"
-				>
-					<ul
-						style="view-transition-name: rail-right"
-						class="rail rail-right fixed top-1/2 flex -translate-y-1/2 flex-col items-start gap-2"
-					>
-						{elsewhere.map((item, i) => (
-							<li
-								class="rise"
-								style={`--i: ${i}`}
-							>
-								{item.href ? (
-									<a
-										href={item.href}
-										target="_blank"
-										rel="noopener"
-										class="hit inline-flex items-center gap-1.5 text-muted hover:text-ink"
-									>
-										{item.label}
-										{/* Lucide external-link. */}
-										<svg
-											viewBox="0 0 24 24"
-											class="size-3.5"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="2"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
-										>
-											<path d="M15 3h6v6" />
-											<path d="M10 14 21 3" />
-											<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-										</svg>
-										<span class="sr-only">
-											(opens in a new tab)
-										</span>
-									</a>
-								) : (
-									<span
-										class="text-muted/50"
-									>
-										{item.label}
-									</span>
-								)}
-							</li>
-						))}
-					</ul>
-				</nav>
+				<Topbar />
+				<Rails />
 				<slot />
-
 			</div>
 			{/* Full-width dashed line closes the frame; the footer sits below it, outside the frame. */}
 			<div aria-hidden="true" class="dash-x"></div>
-			<footer
-				style="view-transition-name: footer"
-				class="w-full max-w-page flex flex-col sm:flex-row sm:justify-between gap-4 sm:gap-0 px-0 pt-10 pb-6 select-none max-sm:px-0.5 max-sm:pt-6 max-sm:pb-2"
-			>
-				<div class="w-full flex flex-col text-xs gap-1">
-					<div class="flex flex-row">
-						<p class="text-ink">
-							© {fullYear} qwrtsdev. All rights reserved.
-						</p>
-						<a
-							href="https://webring.wonderful.software/#qwrtsdev.xyz"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<img
-								alt="วงแหวนเว็บ"
-								width="18"
-								height="18"
-								src="https://webring.wonderful.software/webring.black.svg"
-								class="ml-2 transition-transform duration-200 ease-out hover:rotate-12 hover:scale-125 dark:invert"
-							/>
-						</a>
-					</div>
-					<div class="flex flex-row gap-2 text-muted">
-						<a
-							href="https://qwrts.dev"
-							target="_blank"
-							class="hit hover:text-ink"
-						>
-							พอร์ตโฟลิโอ
-						</a>
-						|
-						<a href="/blogs/" class="hit hover:text-ink">
-							บล็อก
-						</a>
-						|
-						<a href="/music/" class="hit hover:text-ink">
-							เพลง
-						</a>
-					</div>
-				</div>
-
-				<div class="flex flex-row gap-3 items-center">
-					{socials.map((social) => (
-						<a
-							href={social.url}
-							target="_blank"
-							rel="noopener noreferrer"
-							class="press"
-						>
-							<img
-								src={`https://api.iconify.design/${social.icon}.svg`}
-								alt={social.name}
-								width="28"
-								height="28"
-								loading="lazy"
-								class="w-[2em] h-[2em] dark:invert"
-							/>
-						</a>
-					))}
-				</div>
-			</footer>
+			<Footer />
 		</div>
 		<script is:inline>
-			// Side rails sit at the centre of the part of the frame you can see: the whole screen mid-page, less the footer
-			// once it scrolls into view, so they track it while scrolling. Between pages they glide to the new spot through
-			// the view transition (rails group in global.css). Inline at the end of the body so it runs before the first paint.
+			// Runs once (the router doesn't re-run it): the parts kept across page changes are wired up here.
 			{
-				const frame = document.querySelector(".frame");
-				const rails = document.querySelectorAll(".rail");
+				// Side rails sit at the centre of the part of the frame you can see: the whole screen mid-page, less the
+				// footer once it scrolls into view, so they track it while scrolling. Inline at the end of the body so it
+				// runs before the first paint. Each page brings a new frame, so it's looked up every time.
 				const place = () => {
-					const r = frame.getBoundingClientRect();
+					const r = document.querySelector(".frame").getBoundingClientRect();
 					const y = Math.round((Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2);
-					for (const el of rails) el.style.top = `${y}px`;
+					for (const el of document.querySelectorAll(".rail")) el.style.top = `${y}px`;
 				};
-				place();
+				const frameSize = new ResizeObserver(place); // late fonts/images
+				const watch = () => {
+					frameSize.disconnect();
+					frameSize.observe(document.querySelector(".frame"));
+					place();
+				};
+				watch();
 				addEventListener("scroll", place, { passive: true });
 				addEventListener("resize", place);
-				new ResizeObserver(place).observe(frame); // late fonts/images
 
-				// Keep the dock magnified across a page change: the new page has no :hover until the mouse moves, so magnify
-				// whichever item now sits under the pointer's last spot (saved on pageswap/pagehide), if any.
-				const pt = sessionStorage.getItem("pointer");
-				sessionStorage.removeItem("pointer");
-				const li = pt && document.elementFromPoint(...pt.split(",").map(Number))?.closest(".rail li");
-				if (li) {
+				// Keep the rail item under the mouse magnified through a page change. The view transition drops :hover
+				// until the mouse moves, and hit testing (elementFromPoint) finds nothing while it runs, so match the last
+				// mouse spot against the items' boxes instead, and hold the look with .is-hover until the mouse moves.
+				let pointer;
+				addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pointer = [e.clientX, e.clientY]; }, { passive: true });
+				const holdHover = () => {
+					for (const el of document.querySelectorAll(".rail li.is-hover")) el.classList.remove("is-hover");
+					if (!pointer) return;
+					const [x, y] = pointer;
+					const li = [...document.querySelectorAll(".rail li")].find((el) => {
+						const r = el.getBoundingClientRect();
+						return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+					});
+					if (!li) return;
 					li.classList.add("is-hover");
 					addEventListener("pointermove", () => li.classList.remove("is-hover"), { once: true });
-				}
-			}
-		</script>
-		<script>
-			// Remember where the mouse is, for the next page's rail magnification (inline script at the end of the body).
-			// pageswap runs before the next page starts (Chrome, Safari); pagehide covers the rest.
-			let pointer = "";
-			addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") pointer = `${e.clientX},${e.clientY}`; }, { passive: true });
-			const savePointer = () => { if (pointer) sessionStorage.setItem("pointer", pointer); };
-			addEventListener("pageswap", savePointer);
-			addEventListener("pagehide", savePointer);
-
-			// Light/dark toggle. No saved choice = follow the system; choosing what the system already shows clears the choice.
-			const root = document.documentElement;
-			const buttons = document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]");
-			const system = matchMedia("(prefers-color-scheme: dark)");
-			const isDark = () =>
-				(root.dataset.theme ?? (system.matches ? "dark" : "light")) ===
-				"dark";
-			const sync = () => {
-				for (const b of buttons)
-					b.ariaLabel = isDark()
-						? "Switch to light theme"
-						: "Switch to dark theme";
-				for (const m of document.querySelectorAll<HTMLMetaElement>(
-					'meta[name="theme-color"]',
-				))
-					m.content = isDark() ? "#121212" : "#fafafa";
-			};
-			sync();
-			system.addEventListener("change", sync);
-			for (const button of buttons) button.addEventListener("click", () => {
-				const next = isDark() ? "light" : "dark";
-				const apply = () => {
-					if (next === (system.matches ? "dark" : "light")) {
-						delete root.dataset.theme;
-						localStorage.removeItem("theme");
-					} else {
-						root.dataset.theme = next;
-						localStorage.setItem("theme", next);
-					}
-					sync();
 				};
-				if (
-					!document.startViewTransition ||
-					matchMedia("(prefers-reduced-motion: reduce)").matches
-				)
-					return apply();
-				// Reveal the new theme in a circle that grows from the button.
-				const r = button.getBoundingClientRect();
-				const x = r.left + r.width / 2;
-				const y = r.top + r.height / 2;
-				root.style.setProperty("--reveal-x", `${x}px`);
-				root.style.setProperty("--reveal-y", `${y}px`);
-				root.style.setProperty(
-					"--reveal-r",
-					`${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`,
-				);
-				// During the reveal the page is a snapshot, so :hover drops and isn't re-checked until the mouse
-				// moves. Hold the hovered look (and the rail's magnification) until then.
-				// Only with a mouse: a tap leaves a sticky :hover and no pointermove follows, so the class would never clear.
-				const held = (matchMedia("(hover: hover) and (pointer: fine)").matches ? [button, button.closest("li")] : []).filter((el) => el?.matches(":hover")) as Element[];
-				for (const el of held) el.classList.add("is-hover");
-				root.classList.add("theme-switch");
-				document
-					.startViewTransition(apply)
-					.finished.finally(() => {
-						root.classList.remove("theme-switch");
-						// Real :hover takes over from the next move after the reveal.
-						addEventListener("pointermove", () => held.forEach((el) => el.classList.remove("is-hover")), { once: true });
-					});
-			});
+
+				document.addEventListener("astro:before-preparation", () => {
+					holdHover(); // from the click on, so the look never drops
+					// Clicked a link in the phone menu: close it while the next page loads.
+					const menu = document.getElementById("site-menu");
+					if (menu?.matches(":popover-open")) menu.hidePopover();
+				});
+
+				document.addEventListener("astro:after-swap", () => {
+					watch(); // rails move to the new page's spot; their view transition glides them there (global.css)
+
+					// The kept nav still marks the old page: move the mark (same rule as isCurrent in consts.ts).
+					const path = location.pathname;
+					const current = (href) => (href === "/" ? path === "/" : path.startsWith(href));
+					for (const a of document.querySelectorAll('[data-astro-transition-persist="topbar"] nav a[href^="/"], .rail a[href^="/"]'))
+						current(a.getAttribute("href")) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+					const label = document.querySelector("[data-current-label]");
+					if (label) label.textContent = document.querySelector('.rail a[aria-current="page"]')?.textContent.trim() ?? path.replace(/\/$/, "");
+
+					holdHover(); // the rails may now sit at a new height: magnify whatever is under the mouse there
+				});
+			}
 		</script>
 	</body>
 </html>

@@ -1,5 +1,6 @@
 ---
-// Light/dark switch (moon in light mode, sun in dark). Behaviour lives in Base.astro's script.
+// Light/dark switch (moon in light mode, sun in dark). Every toggle sits in a part kept across page changes,
+// so the script runs once and its buttons stay valid.
 const { class: className } = Astro.props;
 ---
 
@@ -7,3 +8,66 @@ const { class: className } = Astro.props;
 	<svg class="i-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" > <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /> </svg>
 	<svg class="i-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" > <circle cx="12" cy="12" r="4" /> <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /> </svg>
 </button>
+
+<script>
+	// Light/dark toggle. No saved choice = follow the system; choosing what the system already shows clears the choice.
+	const root = document.documentElement;
+	const buttons = document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]");
+	const system = matchMedia("(prefers-color-scheme: dark)");
+	const isDark = () =>
+		(root.dataset.theme ?? (system.matches ? "dark" : "light")) ===
+		"dark";
+	const sync = () => {
+		for (const b of buttons)
+			b.ariaLabel = isDark()
+				? "Switch to light theme"
+				: "Switch to dark theme";
+		for (const m of document.querySelectorAll<HTMLMetaElement>(
+			'meta[name="theme-color"]',
+		))
+			m.content = isDark() ? "#121212" : "#fafafa";
+	};
+	sync();
+	system.addEventListener("change", sync);
+	for (const button of buttons) button.addEventListener("click", () => {
+		const next = isDark() ? "light" : "dark";
+		const apply = () => {
+			if (next === (system.matches ? "dark" : "light")) {
+				delete root.dataset.theme;
+				localStorage.removeItem("theme");
+			} else {
+				root.dataset.theme = next;
+				localStorage.setItem("theme", next);
+			}
+			sync();
+		};
+		if (
+			!document.startViewTransition ||
+			matchMedia("(prefers-reduced-motion: reduce)").matches
+		)
+			return apply();
+		// Reveal the new theme in a circle that grows from the button.
+		const r = button.getBoundingClientRect();
+		const x = r.left + r.width / 2;
+		const y = r.top + r.height / 2;
+		root.style.setProperty("--reveal-x", `${x}px`);
+		root.style.setProperty("--reveal-y", `${y}px`);
+		root.style.setProperty(
+			"--reveal-r",
+			`${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`,
+		);
+		// During the reveal the page is a snapshot, so :hover drops and isn't re-checked until the mouse
+		// moves. Hold the hovered look (and the rail's magnification) until then.
+		// Only with a mouse: a tap leaves a sticky :hover and no pointermove follows, so the class would never clear.
+		const held = (matchMedia("(hover: hover) and (pointer: fine)").matches ? [button, button.closest("li")] : []).filter((el) => el?.matches(":hover")) as Element[];
+		for (const el of held) el.classList.add("is-hover");
+		root.classList.add("theme-switch");
+		document
+			.startViewTransition(apply)
+			.finished.finally(() => {
+				root.classList.remove("theme-switch");
+				// Real :hover takes over from the next move after the reveal.
+				addEventListener("pointermove", () => held.forEach((el) => el.classList.remove("is-hover")), { once: true });
+			});
+	});
+</script>

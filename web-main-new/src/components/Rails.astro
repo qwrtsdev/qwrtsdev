@@ -1,0 +1,57 @@
+---
+// Terminal-style side rails beside the frame on xl+ screens (room for them next to the 768px frame). The lists are
+// fixed; Base.astro's end-of-body script sets their top to the centre of the visible frame. With no left/right set
+// they keep their horizontal spot next to the frame.
+// Kept across page changes (transition:persist): hover and magnification carry over; Base.astro moves the current-page mark.
+import ThemeToggle from "./ThemeToggle.astro";
+import { elsewhere, isCurrent, siteNav } from "../consts";
+
+const path = Astro.url.pathname;
+---
+
+<nav aria-label="Site" class="absolute inset-y-0 right-full mr-8 hidden font-mono text-base xl:block">
+	<ul
+		transition:persist="rail-left"
+		style="view-transition-name: rail-left"
+		class="rail rail-left fixed top-1/2 flex -translate-x-full -translate-y-1/2 flex-col items-end gap-2"
+	>
+		{siteNav.map((item, i) => (
+			<li class="rise" style={`--i: ${i}`}>
+				{item.href ? (
+					<a href={item.href} aria-current={isCurrent(item.href, path) ? "page" : undefined} class="hit text-muted hover:text-ink aria-[current=page]:text-ink">
+						{item.label}
+					</a>
+				) : (
+					<span class="text-muted/50">{item.label}</span>
+				)}
+			</li>
+		))}
+		<li class="rise" style="--i: 4"><ThemeToggle class="size-6 text-muted hover:text-ink" /></li>
+	</ul>
+</nav>
+<nav aria-label="Elsewhere" class="absolute inset-y-0 left-full ml-8 hidden font-mono text-base xl:block">
+	<ul
+		transition:persist="rail-right"
+		style="view-transition-name: rail-right"
+		class="rail rail-right fixed top-1/2 flex -translate-y-1/2 flex-col items-start gap-2"
+	>
+		{elsewhere.map((item, i) => (
+			<li class="rise" style={`--i: ${i}`}>
+				{item.href ? (
+					<a href={item.href} target="_blank" rel="noopener" class="hit inline-flex items-center gap-1.5 text-muted hover:text-ink">
+						{item.label}
+						{/* Lucide external-link. */}
+						<svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M15 3h6v6" />
+							<path d="M10 14 21 3" />
+							<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+						</svg>
+						<span class="sr-only">(opens in a new tab)</span>
+					</a>
+				) : (
+					<span class="text-muted/50">{item.label}</span>
+				)}
+			</li>
+		))}
+	</ul>
+</nav>

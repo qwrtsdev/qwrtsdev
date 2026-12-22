@@ -118,32 +118,34 @@ const jsonLd = {
 	const ICONS =
 		svg("i-copy", '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>') +
 		svg("i-done", '<path d="M20 6 9 17l-5-5"/>');
-	// Wrap each code block in a terminal frame with a copy button.
-	for (const pre of document.querySelectorAll<HTMLPreElement>(".prose pre.astro-code")) {
-		const term = document.createElement("div");
-		term.className = "term";
-		term.dataset.language = pre.dataset.language === "plaintext" ? "" : (pre.dataset.language ?? "");
-		const button = document.createElement("button");
-		button.type = "button";
-		button.innerHTML = ICONS;
-		button.ariaLabel = "Copy code";
-		let timer: number | undefined;
-		button.onclick = async () => {
-			// Optimistic: show the check at once, undo it if the copy fails.
-			button.dataset.copied = "";
-			button.ariaLabel = "Copied";
-			clearTimeout(timer);
-			try {
-				await navigator.clipboard.writeText(pre.innerText);
-			} catch {
-				delete button.dataset.copied;
-			}
-			timer = window.setTimeout(() => {
-				delete button.dataset.copied;
-				button.ariaLabel = "Copy code";
-			}, 1500);
-		};
-		pre.replaceWith(term);
-		term.append(pre, button);
-	}
+	// Wrap each code block in a terminal frame with a copy button. On every page load: the router runs this script once.
+	document.addEventListener("astro:page-load", () => {
+		for (const pre of document.querySelectorAll<HTMLPreElement>(".prose pre.astro-code")) {
+			const term = document.createElement("div");
+			term.className = "term";
+			term.dataset.language = pre.dataset.language === "plaintext" ? "" : (pre.dataset.language ?? "");
+			const button = document.createElement("button");
+			button.type = "button";
+			button.innerHTML = ICONS;
+			button.ariaLabel = "Copy code";
+			let timer: number | undefined;
+			button.onclick = async () => {
+				// Optimistic: show the check at once, undo it if the copy fails.
+				button.dataset.copied = "";
+				button.ariaLabel = "Copied";
+				clearTimeout(timer);
+				try {
+					await navigator.clipboard.writeText(pre.innerText);
+				} catch {
+					delete button.dataset.copied;
+				}
+				timer = window.setTimeout(() => {
+					delete button.dataset.copied;
+					button.ariaLabel = "Copy code";
+				}, 1500);
+			};
+			pre.replaceWith(term);
+			term.append(pre, button);
+		}
+	});
 </script>
