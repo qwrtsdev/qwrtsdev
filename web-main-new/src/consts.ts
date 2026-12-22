@@ -20,6 +20,7 @@ export const siteNav: { label: string; href?: string }[] = [
 export const elsewhere: { label: string; href?: string }[] = [
 	{ label: "resume" },
 	{ label: "@linkedin", href: url("LinkedIn") },
+	{ label: "@github", href: url("GitHub") },
 	{ label: "@instagram", href: url("Instagram") },
 	{ label: "@youtube", href: url("YouTube") },
 ];
