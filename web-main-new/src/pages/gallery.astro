@@ -39,15 +39,15 @@ const photos = await Promise.all(
 						<li class="rise mb-3 break-inside-avoid" style={`--i: ${i}`}>
 							{/* Click: enlarged in the dialog below. No JavaScript: the link opens the large image itself. */}
 							{/* Loading: the tile shows a shimmer (skeleton) at its final size, so nothing shifts; the photo fades in on top
-							    once it has loaded. The first row loads first (eager + high priority), the rest as you scroll. */}
+							    once it has loaded. Lazy: tiles on screen load right away, the rest as you scroll; the script below
+							    gives the top row high priority. */}
 							<a href={p.full} data-zoom aria-label={`ขยายรูป: ${p.alt}`} class="press skeleton block cursor-zoom-in overflow-hidden rounded-media border border-border">
 								<Image
 									src={p.src}
 									alt={p.alt}
 									widths={[320, 480, 720]}
 									sizes="(min-width: 640px) 240px, 50vw"
-									loading={i < 6 ? "eager" : "lazy"}
-									fetchpriority={i < 3 ? "high" : "auto"}
+									loading="lazy"
 									class="h-auto w-full object-cover opacity-0 transition-opacity duration-300 ease-out"
 									onload="this.style.opacity = 1; this.parentElement.classList.remove('skeleton')"
 									onerror="this.parentElement.classList.remove('skeleton')"
@@ -58,7 +58,7 @@ const photos = await Promise.all(
 				</ul>
 			)
 		}
-		{/* New order and tile shapes on every visit: shuffled before the first paint, so nothing moves. Tiles are cropped
+		{/* New order and tile shapes on every visit, then the entrance order by row: all before the first paint, so nothing moves. Tiles are cropped
 		    to the random shape; the enlarged view still shows the whole photo. Re-runs on each page change (data-astro-rerun).
 		    Without JavaScript: file-name order, natural shapes. */}
 		<script is:inline data-astro-rerun>
@@ -71,11 +71,19 @@ const photos = await Promise.all(
 						const j = Math.floor(Math.random() * (i + 1));
 						[items[i], items[j]] = [items[j], items[i]];
 					}
-					items.forEach((li, i) => {
-						li.style.setProperty("--i", i);
+					items.forEach((li) => {
 						li.querySelector("img").style.aspectRatio = shapes[Math.floor(Math.random() * shapes.length)];
 						list.append(li);
 					});
+					// Columns fill top to bottom, so list order isn't what you see. Number the tiles by where they sit on
+					// screen (top first, then left to right): they rise row 1, row 2, row 3… and the top row loads first.
+					[...list.children]
+						.map((li) => [li, li.getBoundingClientRect()])
+						.sort(([, a], [, b]) => a.top - b.top || a.left - b.left)
+						.forEach(([li], rank) => {
+							li.style.setProperty("--i", rank);
+							if (rank < 3) li.querySelector("img").fetchPriority = "high";
+						});
 				}
 			}
 		</script>
