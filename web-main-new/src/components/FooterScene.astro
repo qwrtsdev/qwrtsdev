@@ -7,7 +7,7 @@
 ---
 
 <div transition:persist="footer-scene" aria-hidden="true" class="w-full select-none overflow-hidden pb-[env(safe-area-inset-bottom)]">
-	<pre data-scene class="scene-fade h-[clamp(18rem,56vh,34rem)] overflow-hidden font-mono text-[10px] leading-none text-ink/80"></pre>
+	<pre data-scene class="scene-fade h-[clamp(18rem,56vh,34rem)] overflow-hidden font-mono text-[10px] leading-none font-semibold text-ink dark:font-normal dark:text-ink/80"></pre>
 </div>
 
 <script>
@@ -168,7 +168,8 @@
 					const cone = Math.max(0, 1 - across / (0.6 + along * 0.11));
 					v = Math.max(v, cone * power * Math.max(0, 1 - along / (cols * 0.8)) * 0.95);
 				}
-				const q = Math.min(Math.max(v, 0), 1) ** 0.8 * levels; // a little brighter in the mid tones
+				// Brighter mid tones: a little at night, more by day, where thin marks on a light page nearly vanish.
+				const q = Math.min(Math.max(v, 0), 1) ** (dark ? 0.8 : 0.6) * levels;
 				const b = Math.floor(q);
 				out += ramp[Math.min(levels, b + (q - b > bayer[(y % 4) * 4 + (x % 4)] ? 1 : 0))];
 			}
