@@ -2,25 +2,25 @@
 import { getCollection } from "astro:content";
 import Base from "../../../layouts/Base.astro";
 import PostList from "../../../components/PostList.astro";
-import TagNav from "../../../components/TagNav.astro";
+import CategoryNav from "../../../components/CategoryNav.astro";
 
 export async function getStaticPaths() {
 	const posts = (await getCollection("posts")).sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf());
 	const tags = new Set(posts.flatMap((p) => p.data.tags));
-	const allTags = [...tags].sort();
-	return [...tags].map((tag) => ({ params: { tag }, props: { tag, allTags, posts: posts.filter((p) => p.data.tags.includes(tag)) } }));
+	const categories = [...new Set(posts.map((p) => p.data.category))].sort();
+	return [...tags].map((tag) => ({ params: { tag }, props: { tag, categories, posts: posts.filter((p) => p.data.tags.includes(tag)) } }));
 }
 
-const { tag, allTags, posts } = Astro.props;
+const { tag, categories, posts } = Astro.props;
 ---
 
 <Base title={`qwrts@blogs/tags/${tag}`} description={`Posts tagged ${tag}.`}>
 	<main class="card panel flex flex-col gap-4 px-6 py-6">
 		<header class="px-1">
-			<a href="/blogs/" class="hit text-xs transition-colors hover:text-ink">← บล็อก</a>
-			<h1 class="mt-3 text-2xl leading-tight font-semibold tracking-tight text-balance text-ink">#{tag}</h1>
+			<a href="/blogs/" class="hit select-none text-xs transition-colors hover:text-ink">← กลับ</a>
+			<h1 class="mt-3 text-title font-semibold tracking-tight text-balance text-ink">#{tag}</h1>
 		</header>
-		<TagNav tags={allTags} current={tag} />
+		<CategoryNav categories={categories} />
 		<hr class="rule" />
 		<PostList posts={posts} />
 	</main>

@@ -27,3 +27,10 @@ export const elsewhere: { label: string; href?: string }[] = [
 
 /** Is this nav link the current section? Same rule on the server and in the browser after a page change. */
 export const isCurrent = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href));
+
+/** Post dates, always Thai (Buddhist year), Bangkok time: "21 ธ.ค. 2569". */
+export const formatDate = (d: Date) => d.toLocaleDateString("th-TH", { dateStyle: "medium", timeZone: "Asia/Bangkok" });
+
+/** Category page URLs: "Project Log" -> /blogs/category/project-log/. */
+export const categorySlug = (category: string) => category.trim().toLowerCase().replace(/\s+/g, "-");
+export const categoryHref = (category: string) => `/blogs/category/${categorySlug(category)}/`;

@@ -1,20 +1,23 @@
 ---
+// Category filter above post lists: "ทั้งหมด" plus one link per category.
+import { categoryHref } from "../consts";
+
 interface Props {
-	tags: string[];
-	/** The tag whose page this is; none = all posts. */
+	categories: string[];
+	/** The category whose page this is; none = all posts. */
 	current?: string;
 }
 
-const { tags, current } = Astro.props;
+const { categories, current } = Astro.props;
 const items = [
 	{ label: "ทั้งหมด", href: "/blogs/", active: !current },
-	...tags.map((tag) => ({ label: `#${tag}`, href: `/blogs/tags/${tag}/`, active: tag === current })),
+	...categories.map((c) => ({ label: `#${c}`, href: categoryHref(c), active: c === current })),
 ];
 ---
 
 {
-	tags.length > 0 && (
-		<nav aria-label="Tags" class="flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs">
+	categories.length > 0 && (
+		<nav aria-label="Categories" class="select-none flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs">
 			{items.map((item) => (
 				<a
 					href={item.href}
