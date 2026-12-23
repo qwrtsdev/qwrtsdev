@@ -30,6 +30,7 @@
 	function layout() {
 		const probe = document.createElement("span");
 		probe.textContent = "M";
+		probe.style.display = "inline-block"; // as tall as a line; an inline box is as tall as the device's font, which left the grid short
 		pre.append(probe);
 		const { width: cw, height: ch } = probe.getBoundingClientRect();
 		probe.remove();
