@@ -77,9 +77,7 @@ const photos = await Promise.all(
 				}
 			}
 		</script>
-		<dialog id="zoom" class="zoom" aria-label="รูปขยาย">
-			<img alt="" />
-		</dialog>
+		<dialog id="zoom" class="zoom" aria-label="รูปขยาย"></dialog>
 	</main>
 </Base>
 
@@ -90,15 +88,26 @@ const photos = await Promise.all(
 		if (dialog?.contains(target)) return dialog.close();
 		const tile = target.closest<HTMLElement>("[data-zoom]");
 		if (!dialog || !tile) return;
-		const full = tile.dataset.full!;
-		const img = dialog.querySelector("img")!, small = tile.querySelector("img")!;
-		// Open at once with the tile's image (already loaded), then switch to the large one once it's decoded.
-		img.src = small.currentSrc || full;
-		img.alt = small.alt;
-		dialog.dataset.for = full; // which photo is open, so a late swap never lands on another one
+		const thumb = tile.querySelector("img")!;
+		const small = new Image(), large = new Image();
+		small.alt = large.alt = thumb.alt;
+		large.src = tile.dataset.full!;
+		small.src = thumb.currentSrc || large.src;
+		dialog.replaceChildren(small);
+		dialog.ariaBusy = "true"; // shows the spinner
 		dialog.showModal();
-		const large = new Image();
-		large.src = full;
-		large.decode().then(() => { if (dialog.open && dialog.dataset.for === full) img.src = full; }, () => {});
+		// Opens at once with the tile's image. When the large one is ready, the small one grows to its size, then the large one fades in on top.
+		const move = { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320, easing: "cubic-bezier(0.645, 0.045, 0.355, 1)", fill: "forwards" } as const;
+		const showing = () => dialog.open && small.isConnected; // not closed, and no other photo opened since
+		large.decode().finally(() => { if (small.isConnected) dialog.ariaBusy = null; }).then(async () => {
+			if (!showing()) return;
+			const from = { width: `${small.offsetWidth}px`, height: `${small.offsetHeight}px` };
+			large.style.opacity = "0";
+			dialog.append(large); // laid out unseen, to know its size
+			await small.animate([from, { width: `${large.offsetWidth}px`, height: `${large.offsetHeight}px` }], move).finished;
+			await large.animate({ opacity: [0, 1] }, { duration: 200, easing: "ease-out" }).finished;
+			large.style.opacity = "";
+			if (small.isConnected) dialog.replaceChildren(large);
+		}).catch(() => {}); // large one failed to load: the small one stays
 	});
 </script>
